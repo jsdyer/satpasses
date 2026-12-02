@@ -1,7 +1,7 @@
 {
   "id": "satpasses",
   "title": "Satellite Pass",
-  "description": "Calculate passes for the ISS and other satellites from your location.",
+  "description": "Find sunlit ISS and satellite windows, where to look and how long to watch. Compare 13 Canadian capitals or plan from your coordinates.",
   "category": "field-kit",
   "tags": [
     "iss",
@@ -20,5 +20,11 @@
     "mode": "snapshot",
     "detail": "Your browser uses orbital elements from CelesTrak to calculate satellite passes for your location.",
     "cadence": "Every 4 hours"
-  }
+  },
+  "use_cases": [
+    {
+      "title": "48-hour ISS observing outlook for 13 Canadian capitals",
+      "path": "canadian-iss-outlook/"
+    }
+  ]
 }

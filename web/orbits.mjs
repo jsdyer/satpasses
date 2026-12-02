@@ -71,8 +71,9 @@ function passDetails(at, start, end, threshold, clippedStart, clippedEnd) {
   let open = null;
   for (const point of samples) {
     if (point.visible && point.elevation >= threshold - 0.1) {
-      if (!open) open = { start: point.time, end: point.time, peak: point };
+      if (!open) open = { start: point.time, end: point.time, first: point, last: point, peak: point };
       open.end = point.time;
+      open.last = point;
       if (point.elevation > open.peak.elevation) open.peak = point;
     } else if (open) {
       windows.push(open);
@@ -119,4 +120,29 @@ export function direction(azimuth) {
   const compass = ['N', 'NNE', 'NE', 'ENE', 'E', 'ESE', 'SE', 'SSE',
     'S', 'SSW', 'SW', 'WSW', 'W', 'WNW', 'NW', 'NNW'];
   return compass[Math.round(((azimuth % 360 + 360) % 360) / 22.5) % 16];
+}
+
+export function visibleWindows(pass, minimumSeconds = 0) {
+  return pass.windows.filter(w => w.end > w.start && w.end - w.start >= minimumSeconds * 1000);
+}
+
+export function windowDuration(window) {
+  const seconds = Math.round((window.end - window.start) / 1000);
+  return Math.floor(seconds / 60) + 'm ' + String(seconds % 60).padStart(2, '0') + 's';
+}
+
+// Bound predictions, including the look-ahead, relative to this object's orbital epoch.
+export function forecastEnd(epoch, start, requestedEnd) {
+  const origin = Date.parse(epoch);
+  if (!Number.isFinite(origin) || origin - start > 86400000) return null;
+  const end = Math.min(requestedEnd, origin + 10 * 86400000);
+  return end > start ? end : null;
+}
+
+export function observingEvents(passes, minimumSeconds = 0) {
+  return passes.flatMap(pass => visibleWindows(pass, minimumSeconds).map(w => ({
+    start: w.start, end: w.end, peak: w.peak, visible: true, label: 'observing window',
+    notes: 'Start looking ' + direction(w.first.azimuth) + ' at ' + Math.round(w.first.elevation) +
+      ' degrees. Finish toward ' + direction(w.last.azimuth) + ' at ' + Math.round(w.last.elevation) + ' degrees.',
+  })));
 }

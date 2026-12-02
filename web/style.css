@@ -81,3 +81,15 @@ summary{cursor:pointer;font-weight:700}
 @media(max-width:800px){.layout{grid-template-columns:minmax(205px,.48fr) minmax(0,1fr)}.pass-summary{grid-template-columns:1fr 1fr}.flag{justify-self:start}.orbital{height:110px}}
 @media(max-width:610px){.layout{grid-template-columns:1fr;padding-top:1.15rem}.hero-wrap{grid-template-columns:1fr}.orbital{display:none}.foot{display:block}.foot p+p{margin-top:.4rem}}
 @media(max-width:370px){.pass-facts{grid-template-columns:1fr}.results-head{align-items:end}.hero h1{font-size:2.7rem}}
+
+.outlook { max-width: 64rem; padding-block: 2rem; }
+.outlook h1 { font-size: clamp(2rem,5vw,3.5rem); line-height:1.05; }
+.outlook h2 { margin-top:2rem; }
+.outlook p { margin-block:1rem; }
+.outlook-scroll { overflow-x:auto; }
+.outlook table { border-collapse:collapse; width:100%; text-align:left; }
+.outlook th,.outlook td { padding:.65rem; border-bottom:1px solid var(--line); }
+.outlook thead { background: var(--panel); }
+#match-count { margin-top:.75rem; }
+
+.outlook td small {display:block; color:var(--muted); white-space:nowrap;}

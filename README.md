@@ -10,6 +10,12 @@ A browser-only planner for ISS, Tiangong, Hubble, Terra, Aqua, and Envisat passe
 
 Use `--elements /path/to/visual.json` to build from a previously downloaded CelesTrak visual-group response. The output records retrieval time (file modification time for a supplied file) and the separate orbit epoch for each object.
 
+## Canadian observing windows
+
+The [dated 48-hour ISS outlook](https://coolcode.ca/satpasses/canadian-iss-outlook/) shows the first sunlit window lasting at least one minute for each of Canada's 13 provincial and territorial capitals. It is built from the same orbital snapshot and SGP4 calculation as the interactive planner. City links open the planner in local time. Additional presets use city-centre coordinates adapted from [GeoNames](https://www.geonames.org/) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+
+Choose a minimum continuous visible time to exclude shorter intervals of predicted visibility. Open a pass for start and finish bearings during its visible segment. **Observing windows only · ICS** exports those filtered intervals with UTC start and end times. **Full passes · ICS** retains the whole geometric pass. The CSV includes the surviving visible intervals. Predictions end at most ten days after the orbit epoch.
+
 ## Data and method
 
 CelesTrak [GP OMM data](https://celestrak.org/NORAD/documentation/gp-data-formats.php) is downloaded during builds from the Visual group. The build reuses data <2 hours old and keeps an older validated local cache if CelesTrak is temporarily unavailable. Follow the [CelesTrak usage policy](https://celestrak.org/usage-policy.php) when scheduling builds. Object labels and selection are supplied by CoolCode. The site includes [Satellite.js](https://github.com/shashwatak/satellite-js) under MIT.

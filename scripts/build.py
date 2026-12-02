@@ -11,6 +11,7 @@ from tarfile import open as tar_open
 from urllib.request import Request, urlopen
 import json
 import math
+import subprocess
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = "https://celestrak.org/NORAD/elements/gp.php?GROUP=visual&FORMAT=json"
@@ -124,6 +125,7 @@ def main():
     copytree(ROOT / "web", dist)
     vendor(cache, dist / "vendor")
     (dist / "elements.json").write_text(json.dumps(data, separators=(",", ":")), encoding="utf-8")
+    subprocess.run(["node", str(ROOT / "scripts/iss-outlook.mjs")], check=True)
     print(f"Built {len(data['objects'])} orbital records retrieved {data['retrieved']}")
 
 
