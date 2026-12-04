@@ -2,7 +2,7 @@
 
 A browser-only planner for ISS, Tiangong, Hubble, Terra, Aqua, and Envisat passes. Select a Canadian preset or enter coordinates, then inspect pass directions, peak altitude above the horizon and likely visible windows. Each qualifying pass shows a Watch line with the predicted observing interval, directions and highest visible elevation. Editing coordinates or altitude clears the previous results and exports until recalculation. The elevation chart and CSV use the chosen threshold. Calendar days are displayed in the preset time zone, in your browser time zone or in UTC. CSV timestamps are UTC. Observer coordinates stay on the device.
 
-The planner and capitals outlook apply [B.C.’s Pacific time change](https://news.gov.bc.ca/releases/2026AG0013-000209) to America/Vancouver from March 8, 2026, including on browsers with older time-zone data. Check the time-zone database on a device importing UTC calendar events.
+The planner and capitals outlook apply [B.C.’s Pacific time change](https://news.gov.bc.ca/releases/2026AG0013-000209) to Vancouver, Victoria and Langley (UTC−7). [Edmonton](https://www.alberta.ca/albertas-new-time-system-abt) and [Yellowknife](https://www.gov.nt.ca/en/newsroom/northwest-territories-ends-seasonal-time-change) stay on UTC−6. These offsets apply from the final spring clock change on March 8, 2026, including on browsers with older time-zone data. Check the time-zone database on a device importing UTC calendar events.
 
 ## Build and test
 

@@ -1,5 +1,5 @@
 import { direction, observerAt, predict, visibleWindows, windowDuration, forecastEnd, observingEvents } from './orbits.mjs';
-import { localFormatter, displayZone } from './time.mjs';
+import { localFormatter, zoneLabel } from './time.mjs';
 import { places } from './places.mjs';
 import {passCalendar} from './calendar.mjs';
 
@@ -141,8 +141,7 @@ function calculate() {
   const end = forecastEnd(target.omm.EPOCH, start, requestedEnd);
   config = { start, end, target, lat, lon, altitude, threshold };
   el('target-summary').textContent = target.name + ' · NORAD ' + target.omm.NORAD_CAT_ID;
-  const zoneLabel = displayZone(timezone, start) !== timezone ? timezone + ' (UTC−7)' : timezone;
-  el('timezone-label').textContent = zoneLabel + ' · elevation ≥ ' + threshold + '°';
+  el('timezone-label').textContent = zoneLabel(timezone, start) + ' · elevation ≥ ' + threshold + '°';
   const age = (start - Date.parse(target.omm.EPOCH)) / hours;
   if (end === null) {
     results = [];

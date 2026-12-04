@@ -14,6 +14,6 @@ export const places = [
   ['charlottetown','Charlottetown, PE',46.23459,-63.1256,'America/Halifax','Prince Edward Island'],
   ['st-johns','St. John’s, NL',47.56494,-52.70931,'America/St_Johns','Newfoundland and Labrador'],
   ['whitehorse','Whitehorse, YT',60.71611,-135.05375,'America/Whitehorse','Yukon'],
-  ['yellowknife','Yellowknife, NT',62.45411,-114.37248,'America/Edmonton','Northwest Territories'],
+  ['yellowknife','Yellowknife, NT',62.45411,-114.37248,'America/Yellowknife','Northwest Territories'],
   ['iqaluit','Iqaluit, NU',63.74697,-68.51727,'America/Iqaluit','Nunavut'],
 ].map(([id, name, lat, lon, zone, region]) => ({id, name, lat, lon, zone, region}));
