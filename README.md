@@ -1,6 +1,6 @@
 # Satellite Pass
 
-A browser-only planner for ISS, Tiangong, Hubble, Terra, Aqua, and Envisat passes. Select a Canadian preset or enter coordinates, then inspect pass directions, peak altitude above the horizon and likely visible windows. Each qualifying pass shows a Watch line with the predicted observing interval, directions and highest visible elevation. Editing coordinates or altitude clears the previous results and exports until recalculation. The elevation chart and CSV use the chosen threshold. Calendar days are displayed in the preset time zone, in your browser time zone or in UTC. CSV timestamps are UTC. Observer coordinates stay on the device.
+A browser-only planner for ISS, Tiangong, Hubble, Terra, Aqua, and Envisat passes. Select a Canadian preset or enter coordinates, then inspect pass directions, peak altitude above the horizon and likely visible windows. The default view shows the next 14 days of likely sightings lasting at least one minute. It gives the time to start looking, duration, highest visible elevation and directions at both ends. Expand a sighting to see the full path above your cutoff. Editing coordinates or altitude clears the previous results and exports until recalculation. The elevation chart and CSV use the chosen threshold. Calendar days are displayed in the preset time zone, in your browser time zone or in UTC. CSV timestamps are UTC. Observer coordinates stay on the device.
 
 The planner and capitals outlook apply [B.C.’s Pacific time change](https://news.gov.bc.ca/releases/2026AG0013-000209) to Vancouver, Victoria and Langley (UTC−7). [Edmonton](https://www.alberta.ca/albertas-new-time-system-abt) and [Yellowknife](https://www.gov.nt.ca/en/newsroom/northwest-territories-ends-seasonal-time-change) stay on UTC−6. These offsets apply from the final spring clock change on March 8, 2026, including on browsers with older time-zone data. Check the time-zone database on a device importing UTC calendar events.
 
@@ -9,6 +9,9 @@ The planner and capitals outlook apply [B.C.’s Pacific time change](https://ne
 1. Run `python3 scripts/build.py` from the repository root. This produces `dist/` with a trimmed orbital snapshot and a pinned local copy of Satellite.js.
 2. Run `node --test tests/*.test.mjs` after building.
 3. Use `python3 -m http.server 8000 --directory dist` for a local HTTP preview.
+4. For the optional desktop and phone checks, install Python Playwright and Chromium, then run `python3 tests/browser_smoke.py`. Set `CHROMIUM_PATH` to use a local browser. The fixed Vancouver test uses the ISS record from the December 4, 2026 07:09 UTC CelesTrak capture, with an orbit epoch of December 3 at 21:48 UTC. The application always uses the deployed capture.
+
+Push to main to run the build, tests and Pages publication. The existing four-hour schedule refreshes the elements and the separate 48-hour outlook.
 
 Use `--elements /path/to/visual.json` to build from a previously downloaded CelesTrak visual-group response. The output records retrieval time (file modification time for a supplied file) and the separate orbit epoch for each object.
 
@@ -16,7 +19,11 @@ Use `--elements /path/to/visual.json` to build from a previously downloaded Cele
 
 The [dated 48-hour ISS outlook](https://coolcode.ca/satpasses/canadian-iss-outlook/) shows the first sunlit window lasting at least one minute for each of Canada's 13 provincial and territorial capitals. It is built from the same orbital snapshot and SGP4 calculation as the interactive planner. City links open the planner in local time. Additional presets use city-centre coordinates adapted from [GeoNames](https://www.geonames.org/) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 
-Choose a minimum continuous visible time to exclude shorter intervals of predicted visibility. Open a pass for start and finish bearings during its visible segment. **Observing windows only · ICS** exports those filtered intervals with UTC start and end times. **Full passes · ICS** retains the whole geometric pass. The CSV includes the surviving visible intervals. Predictions end at most ten days after the orbit epoch.
+Choose **Any duration** to include short glimpses. Clear **Likely visible only** to show every geometric pass and suspend the duration filter. Turn it back on to restore the selected minimum. In the sighting view, the first qualifying interval supplies the summary. Open the pass to see any additional intervals and the full path.
+
+Under **Save a calendar or CSV**, observing events use each qualifying interval, while full events include the whole displayed pass above the threshold. Times are UTC. Each CSV row retains the original geometric fields and adds separate watching times, duration, visible peak and directions. Multiple intervals in one row use the same order, separated by a vertical bar. Both exports contain the observer coordinates. Review them before sharing.
+
+Choose 1, 3, 5, 7, 10 or 14 days ahead. Forecasts stop 16 days after the orbit epoch, allowing a full fortnight for elements up to two days old. Elements ten days old or older, or more than a day in the future, are rejected. The planner marks passes reaching seven days beyond the epoch as tentative. These are planning limits, not measured error bounds. Atmospheric drag and manoeuvres can shift a pass or move it entirely outside the visibility window. Reload and recalculate before observing.
 
 ## Data and method
 
@@ -26,13 +33,8 @@ The calculator projects the orbit with SGP4 and evaluates look angles from the s
 
 
 <!-- coolcode:guide -->
-Calculate passes for your location and chosen minimum elevation, filter to likely visible windows, and download the shown passes as CSV or an ICS calendar. The calendar is a dated export, not a live subscription; refresh orbital elements and recalculate before observing.
+Plan up to 14 days ahead. The planner starts with sunlit sightings lasting at least one minute in a dark enough sky. Change the duration or show all passes, then export a CSV or calendar. Recheck longer forecasts before observing.
 <!-- /coolcode:guide -->
-
-
-## Added browser workflow
-
-Calculate passes for your location and chosen minimum elevation, filter to likely visible windows, and download the shown passes as CSV or an ICS calendar. The calendar is a dated export, not a live subscription; refresh orbital elements and recalculate before observing.
 
 <!-- schedule-reliability -->
 ## Schedule reliability

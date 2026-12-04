@@ -131,12 +131,18 @@ export function windowDuration(window) {
   return Math.floor(seconds / 60) + 'm ' + String(seconds % 60).padStart(2, '0') + 's';
 }
 
-// Bound predictions, including the look-ahead, relative to this object's orbital epoch.
+// Planning limits, not accuracy guarantees. Allow two days of element age
+// for a full fortnight, but retain the original rejection of very stale data.
+const DAY = 86400000;
 export function forecastEnd(epoch, start, requestedEnd) {
   const origin = Date.parse(epoch);
-  if (!Number.isFinite(origin) || origin - start > 86400000) return null;
-  const end = Math.min(requestedEnd, origin + 10 * 86400000);
+  if (!Number.isFinite(origin) || origin - start > DAY || start - origin >= 10 * DAY) return null;
+  const end = Math.min(requestedEnd, start + 14 * DAY, origin + 16 * DAY);
   return end > start ? end : null;
+}
+
+export function tentative(epoch, time) {
+  return time >= Date.parse(epoch) + 7 * DAY;
 }
 
 export function observingEvents(passes, minimumSeconds = 0) {

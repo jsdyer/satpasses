@@ -1,4 +1,4 @@
-import { direction, observerAt, predict, visibleWindows, windowDuration, forecastEnd, observingEvents } from './orbits.mjs';
+import { direction, observerAt, predict, visibleWindows, windowDuration, forecastEnd, tentative, observingEvents } from './orbits.mjs?v=14';
 import { localFormatter, zoneLabel } from './time.mjs';
 import { places } from './places.mjs';
 import {passCalendar} from './calendar.mjs';
@@ -30,10 +30,18 @@ function clock(time) {
 function sky(point) {
   return direction(point.azimuth) + ' ' + degrees(point.azimuth);
 }
+function minimum() {
+  return el('visible-only').checked ? Number(el('duration').value) : 0;
+}
 function shownPasses() {
-  const duration = Number(el('duration').value);
-  return el('visible-only').checked || duration
-    ? results.filter(pass => visibleWindows(pass, duration).length) : results;
+  return el('visible-only').checked
+    ? results.filter(pass => visibleWindows(pass, minimum()).length) : results;
+}
+function pointing(point) {
+  return degrees(point.elevation) + ' above ' + direction(point.azimuth);
+}
+function through(start, end) {
+  return (dateFormat(start) === dateFormat(end) ? '' : dateFormat(end) + ' ') + clock(end);
 }
 function svg(tag, attributes) {
   const node = document.createElementNS(svgNS, tag);
@@ -63,31 +71,49 @@ function elevationPlot(pass) {
 function passCard(pass) {
   const shell = make('details', undefined, 'pass');
   const summary = make('summary', undefined, 'pass-summary');
-  const head = make('span', undefined, 'pass-when');
-  head.append(make('strong', clock(pass.rise.time)), make('small', pass.clippedStart ? 'Already above threshold' : 'Start of pass'));
-  const peak = make('span', undefined, 'pass-peak');
-  peak.append(make('strong', degrees(pass.peak.elevation)), make('small', 'Peak elevation'));
-  summary.append(head, peak, make('span', sky(pass.rise) + ' → ' + sky(pass.set), 'directions'),
-    make('span', pass.visible ? 'Likely visible' : 'Daylight or shadow', pass.visible ? 'flag visible' : 'flag'));
-  const windows = visibleWindows(pass, Number(el('duration').value));
-  for (const window of windows) {
-    summary.append(make('span', 'Watch ' + clock(window.start) + '–' + clock(window.end) +
-      ' · ' + windowDuration(window) + ' · ' + sky(window.first) + ' → ' + sky(window.last) +
-      ' · visible peak ' + degrees(window.peak.elevation), 'watch'));
+  const windows = visibleWindows(pass, minimum());
+  const visibleOnly = el('visible-only').checked;
+  const tentativePass = tentative(config.target.omm.EPOCH, pass.end);
+  function cell(label, value) {
+    const field = make('span');
+    field.append(make('small', label), make('strong', value));
+    summary.append(field);
   }
+  if (visibleOnly) {
+    const w = windows[0];
+    cell('Watch from', clock(w.start));
+    cell('Duration', windowDuration(w));
+    cell('Max height', degrees(w.peak.elevation));
+    cell('Appears', pointing(w.first));
+    cell('Disappears', pointing(w.last));
+    if (windows.length > 1) summary.append(make('span', 'Open for all ' + windows.length + ' observing windows.', 'watch'));
+  } else {
+    cell(pass.clippedStart ? 'In progress' : 'Pass starts', clock(pass.start));
+    cell('Full peak', degrees(pass.peak.elevation));
+    cell('Full path', direction(pass.rise.azimuth) + ' → ' + direction(pass.set.azimuth));
+    const reason = pass.samples.every(p => !p.sunlit) ? 'Earth’s shadow' :
+      pass.samples.every(p => p.sunAltitude > -6) ? 'Sky too bright' : 'No visible overlap';
+    summary.append(make('span', pass.visible ? 'Likely visible' : reason, pass.visible ? 'flag visible' : 'flag'));
+    for (const w of windows) {
+      summary.append(make('span', 'Watch ' + clock(w.start) + '–' + through(w.start, w.end) +
+        ' · ' + windowDuration(w) + ' · ' + pointing(w.first) + ' → ' + pointing(w.last) +
+        ' · visible peak ' + degrees(w.peak.elevation), 'watch'));
+    }
+  }
+  if (tentativePass) summary.append(make('span', 'Tentative', 'tentative'));
   const view = make('div', undefined, 'pass-detail');
-  view.append(elevationPlot(pass));
+  view.append(make('p', 'Full pass above ' + config.threshold + '°. Green shading marks sunlit time in a dark enough sky.'), elevationPlot(pass));
   const facts = make('dl', undefined, 'pass-facts');
   for (const [label, point] of [['Start', pass.rise], ['Highest point', pass.peak], ['End', pass.set]]) {
     const fact = make('div');
-    fact.append(make('dt', label), make('dd', clock(point.time)),
+    fact.append(make('dt', label), make('dd', through(windows[0]?.start ?? pass.start, point.time)),
       make('dd', sky(point) + ' · elevation ' + degrees(point.elevation) + ' · ' + Math.round(point.range).toLocaleString() + ' km'));
     facts.append(fact);
   }
   view.append(facts);
   if (pass.visible) {
     for (const window of windows) {
-      view.append(make('p', 'Likely visible ' + clock(window.start) + ' to ' + clock(window.end) +
+      view.append(make('p', 'Likely visible ' + clock(window.start) + ' to ' + through(window.start, window.end) +
         ' (' + windowDuration(window) + '). Start looking ' + sky(window.first) + ' at ' + degrees(window.first.elevation) +
         '. Highest visible point ' + degrees(window.peak.elevation) + ' toward ' + direction(window.peak.azimuth) +
         '. Finish looking ' + sky(window.last) + ' at ' + degrees(window.last.elevation) + '.', 'fine'));
@@ -95,6 +121,7 @@ function passCard(pass) {
   } else {
     view.append(make('p', 'No sustained interval meets the sunlight and twilight thresholds.', 'fine'));
   }
+  if (pass.clippedStart) view.append(make('p', 'This pass was already in progress when the forecast began.', 'fine'));
   if (pass.clippedEnd) view.append(make('p', 'The pass continues beyond the selected look-ahead period.', 'fine'));
   shell.append(summary, view);
   return shell;
@@ -103,20 +130,41 @@ function passCard(pass) {
 function renderPasses() {
   const output = el('passes');
   output.replaceChildren();
+  const visibleOnly = el('visible-only').checked;
+  el('duration').disabled = !visibleOnly;
+  el('result-title').textContent = visibleOnly ? 'Upcoming sightings' : 'All upcoming passes';
   const view = shownPasses();
-  el('match-count').textContent = view.length + ' displayed of ' + results.length + ' predicted passes.';
-  el('visible-calendar').disabled = !view.some(pass => visibleWindows(pass, Number(el('duration').value)).length);
-  el('download').disabled = view.length === 0;
-  el('download-calendar').disabled = view.length === 0;
+  const hasWindow = view.some(pass => visibleWindows(pass, minimum()).length);
+  el('match-count').textContent = visibleOnly
+    ? view.length + ' of ' + results.length + ' passes meet your visibility filters.'
+    : 'Showing all ' + results.length + ' passes, including daylight and shadow.';
+  el('visible-calendar').disabled = !hasWindow;
+  el('download').disabled = !view.length;
+  el('download-calendar').disabled = !view.length;
+  el('uncertainty').hidden = !config?.end || !tentative(config.target.omm.EPOCH, config.end);
   if (!view.length) {
-    output.append(make('p', results.length
-      ? 'No passes meet the selected visibility filters. Reduce the minimum window or show all passes.'
-      : 'No passes rise above this elevation in the selected period. Try a lower cutoff or a longer period.', 'empty'));
+    const box = make('div', undefined, 'empty');
+    box.append(make('p', results.length
+      ? 'No observing window meets these filters. The satellite can cross your sky in daylight or in Earth’s shadow.'
+      : 'No pass clears this elevation during the forecast. Try a lower minimum elevation.'));
+    function action(label, run) {
+      const button = make('button', label, 'quiet');
+      button.type = 'button';
+      button.addEventListener('click', () => { run(); el('match-count').focus(); });
+      box.append(button);
+    }
+    if (Number(el('window').value) < 14 && config?.end === config?.requestedEnd)
+      action('Look ahead 14 days', () => { el('window').value = '14'; calculate(); });
+    if (minimum() && results.some(pass => pass.visible))
+      action('Include shorter sightings', () => { el('duration').value = '0'; renderPasses(); });
+    if (results.length)
+      action('Show all passes', () => { el('visible-only').checked = false; renderPasses(); });
+    output.append(box);
     return;
   }
   let previous;
   for (const pass of view) {
-    const date = dateFormat(pass.start);
+    const date = dateFormat(visibleOnly ? visibleWindows(pass, minimum())[0].start : pass.start);
     if (date !== previous) output.append(make('h3', date, 'result-day'));
     previous = date;
     output.append(passCard(pass));
@@ -139,23 +187,24 @@ function calculate() {
   const start = Date.now();
   const requestedEnd = start + Number(el('window').value) * 24 * hours;
   const end = forecastEnd(target.omm.EPOCH, start, requestedEnd);
-  config = { start, end, target, lat, lon, altitude, threshold };
-  el('target-summary').textContent = target.name + ' · NORAD ' + target.omm.NORAD_CAT_ID;
+  config = { start, end, requestedEnd, target, lat, lon, altitude, threshold };
+  el('target-summary').textContent = target.name + ' · ' + target.description + ' · NORAD ' + target.omm.NORAD_CAT_ID;
   el('timezone-label').textContent = zoneLabel(timezone, start) + ' · elevation ≥ ' + threshold + '°';
+  updateAge();
   const age = (start - Date.parse(target.omm.EPOCH)) / hours;
   if (end === null) {
     results = [];
     el('filters').hidden = true;
     renderPasses();
     el('passes').replaceChildren();
+    el('timezone-label').textContent = '';
     el('match-count').textContent = '';
     setStatus('The selected orbit epoch is too far from today for a useful forecast. Check the source or choose a different satellite.', 'warn');
     return;
   }
   results = predict(target.omm, observerAt(lat, lon, altitude), start, end, threshold);
-  const visible = results.filter(pass => pass.visible).length;
-  const message = results.length + (results.length === 1 ? ' pass' : ' passes') +
-    ' found · ' + visible + ' likely visible.' + (end < requestedEnd ? ' Look-ahead ends ten days after this orbit epoch.' : '');
+  const message = dateFormat(start) + ' ' + clock(start) + ' to ' + dateFormat(end) + ' ' + clock(end) +
+    (end < requestedEnd ? '. Shortened because the orbit data is older than two days.' : '.');
   const nearingStale = age > 72 || (start - Date.parse(data.retrieved)) / hours > 48;
   setStatus(message + (nearingStale ? ' The orbital data is aging. Times may drift.' : ''), nearingStale ? 'warn' : '');
   el('filters').hidden = false;
@@ -165,12 +214,20 @@ function calculate() {
 function exportPasses() {
   const header = ['satellite', 'norad_id', 'orbital_epoch_utc', 'latitude', 'longitude', 'minimum_elevation_deg',
     'start_utc', 'peak_utc', 'end_utc', 'peak_elevation_deg', 'start_azimuth_deg', 'end_azimuth_deg', 'likely_visible',
-    'estimated_visible_windows_utc'];
+    'estimated_visible_windows_utc', 'watch_start_utc', 'watch_end_utc', 'visible_seconds', 'visible_peak_deg',
+    'appears', 'disappears', 'tentative', 'observer_altitude_m', 'minimum_visible_seconds', 'calculated_utc'];
   const iso = time => new Date(time).toISOString();
-  const rows = shownPasses().map(pass => [config.target.name, config.target.omm.NORAD_CAT_ID,
-    config.target.omm.EPOCH, config.lat, config.lon, config.threshold, iso(pass.start), iso(pass.peak.time), iso(pass.end),
-    pass.peak.elevation.toFixed(2), pass.rise.azimuth.toFixed(2), pass.set.azimuth.toFixed(2), pass.visible,
-    visibleWindows(pass, Number(el('duration').value)).map(window => iso(window.start) + '/' + iso(window.end)).join(' | ')]);
+  const rows = shownPasses().map(pass => {
+    const windows = visibleWindows(pass, minimum());
+    const field = format => windows.map(format).join(' | ');
+    return [config.target.name, config.target.omm.NORAD_CAT_ID, config.target.omm.EPOCH,
+      config.lat, config.lon, config.threshold, iso(pass.start), iso(pass.peak.time), iso(pass.end),
+      pass.peak.elevation.toFixed(2), pass.rise.azimuth.toFixed(2), pass.set.azimuth.toFixed(2), pass.visible,
+      field(w => iso(w.start) + '/' + iso(w.end)), field(w => iso(w.start)), field(w => iso(w.end)),
+      field(w => Math.round((w.end - w.start) / 1000)), field(w => w.peak.elevation.toFixed(2)),
+      field(w => pointing(w.first)), field(w => pointing(w.last)), tentative(config.target.omm.EPOCH, pass.end),
+      config.altitude, minimum(), iso(config.start)];
+  });
   const file = new Blob([[header, ...rows].map(row => row.join(',')).join('\r\n') + '\r\n'], { type: 'text/csv;charset=utf-8' });
   const href = URL.createObjectURL(file);
   const link = make('a');
@@ -203,6 +260,9 @@ for (const id of ['lat', 'lon', 'altitude']) el(id).addEventListener('input', ()
   if (!data) return;
   // Never let the old location's forecast or exports masquerade as the new one.
   results = [];
+  config = null;
+  el('uncertainty').hidden = true;
+  el('timezone-label').textContent = '';
   el('filters').hidden = true;
   el('passes').replaceChildren();
   el('match-count').textContent = '';
@@ -217,13 +277,15 @@ el('visible-only').addEventListener('change', renderPasses);
 el('download').addEventListener('click', exportPasses);
 el('duration').addEventListener('change', renderPasses);
 function saveCalendar(events, name) {
-  const href = URL.createObjectURL(new Blob([passCalendar(events, config)], {type:'text/calendar;charset=utf-8'}));
+  const dated = events.map(event => tentative(config.target.omm.EPOCH, event.end)
+    ? {...event, notes: 'Tentative long-range estimate. ' + (event.notes || '')} : event);
+  const href = URL.createObjectURL(new Blob([passCalendar(dated, config)], {type:'text/calendar;charset=utf-8'}));
   Object.assign(make('a'), {href, download:name}).click();
   setTimeout(() => URL.revokeObjectURL(href), 1000);
 }
 el('download-calendar').addEventListener('click', () => saveCalendar(shownPasses(), 'satellite-passes.ics'));
 el('visible-calendar').addEventListener('click', () => saveCalendar(
-  observingEvents(shownPasses(), Number(el('duration').value)), 'satellite-observing-windows.ics'));
+  observingEvents(shownPasses(), minimum()), 'satellite-observing-windows.ics'));
 for (const id of ['satellite', 'min', 'window', 'zone']) el(id).addEventListener('change', calculate);
 
 try {
@@ -232,9 +294,7 @@ try {
   data = await response.json();
   if (!data.objects?.length || !Number.isFinite(Date.parse(data.retrieved))) throw new Error('Invalid snapshot');
   const picker = el('satellite');
-  picker.replaceChildren(...data.objects.map((target, index) => new Option(target.name + ' · ' + target.description, index)));
-  picker.addEventListener('change', updateAge);
-  updateAge();
+  picker.replaceChildren(...data.objects.map((target, index) => new Option(target.omm.NORAD_CAT_ID === 25544 ? 'ISS · Crewed station' : target.name, index)));
   picker.disabled = false;
   el('calculate').disabled = false;
   calculate();

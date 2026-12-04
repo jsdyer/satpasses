@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="description" content="Predict ISS, Tiangong and other satellite passes across Canada or at your coordinates. Find the visible portion, compass bearings and a calendar for your observing windows.">
+<meta name="description" content="Plan likely ISS and satellite sightings up to 14 days ahead. Check local times, duration, maximum height and where to look. Save observing windows to your calendar.">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'self'">
 <title>ISS and Satellite Pass Calculator · CoolCode</title>
-<link rel="stylesheet" href="./style.css">
+<link rel="stylesheet" href="./style.css?v=14">
 <script defer src="/assets/tool-metrics.js" referrerpolicy="no-referrer"></script>
 <link rel="canonical" href="https://coolcode.ca/satpasses/">
 </head>
@@ -14,7 +14,7 @@
 <header class="mast"><div class="wrap mast-inner"><a class="brand" href="https://coolcode.ca/"><b aria-hidden="true">&gt;_</b> CoolCode<span>.ca</span></a><a href="https://github.com/jsdyer/satpasses">Source ↗</a></div></header>
 <main>
 <section class="hero"><div class="wrap hero-wrap">
-<div><p class="eyebrow">Orbital observation</p><h1>Satellite <em>Pass</em></h1><p>Find out when the ISS and other satellites cross your sky, where to look, and which passes may be visible after dark.</p></div>
+<div><p class="eyebrow">Orbital observation</p><h1>Satellite <em>Pass</em></h1><p>Find the next two weeks of likely ISS and satellite sightings. See when to look up, which way to face and how high to look.</p></div>
 <div class="orbital" aria-hidden="true"><i></i><i></i><i></i><span></span></div>
 </div></section>
 <div class="wrap layout">
@@ -32,27 +32,38 @@
 </div>
 <label for="satellite">Satellite</label><select id="satellite" disabled><option>Loading orbital data…</option></select>
 <div class="fields">
-<div><label for="window">Look ahead</label><select id="window"><option value="1">24 hours</option><option value="3" selected>3 days</option><option value="5">5 days</option></select></div>
-<div><label for="zone">Display times</label><select id="zone"><option value="preset">Preset time zone</option><option value="browser">Browser time zone</option><option value="utc">UTC</option></select></div>
+<div><label for="window">Look ahead</label><select id="window"><option value="1">24 hours</option><option value="3">3 days</option><option value="5">5 days</option><option value="7">7 days</option><option value="10">10 days</option><option value="14" selected>14 days</option></select></div>
+<div><label for="zone">Display times</label><select id="zone"><option value="preset">City</option><option value="browser">Device</option><option value="utc">UTC</option></select></div>
 </div>
 <button type="submit" id="calculate" disabled>Calculate passes →</button>
-<p class="fine">Coordinates are used in this browser only. Custom coordinates use the browser’s time zone unless UTC is selected. Vancouver, Victoria and Langley use <a href="https://news.gov.bc.ca/releases/2026AG0013-000209">UTC−7 year-round from March 8, 2026</a>. <a href="https://www.alberta.ca/albertas-new-time-system-abt">Edmonton</a> and <a href="https://www.gov.nt.ca/en/newsroom/northwest-territories-ends-seasonal-time-change">Yellowknife</a> stay on UTC−6.</p><p><a href="./canadian-iss-outlook/">48-hour ISS outlook for 13 Canadian capitals</a></p>
+<p class="fine">Calculations stay in your browser. Downloaded files include your coordinates. City uses the preset’s local time. Custom coordinates use device time unless you select UTC. Vancouver, Victoria and Langley use <a href="https://news.gov.bc.ca/releases/2026AG0013-000209">UTC−7 year-round from March 8, 2026</a>. <a href="https://www.alberta.ca/albertas-new-time-system-abt">Edmonton</a> and <a href="https://www.gov.nt.ca/en/newsroom/northwest-territories-ends-seasonal-time-change">Yellowknife</a> stay on UTC−6.</p><p><a href="./canadian-iss-outlook/">48-hour ISS outlook for 13 Canadian capitals</a></p>
 </form>
 <section class="work" aria-labelledby="result-title">
-<div class="results-head"><div><p class="eyebrow" id="target-summary">Observing forecast</p><h2 id="result-title">Upcoming passes</h2></div><button id="download" type="button" class="quiet" disabled>Export CSV</button></div>
-<p class="fine"><span id="data-age">Orbital data from CelesTrak</span> · <a href="./elements.json">Orbit data used</a></p>
+<div class="results-head"><div><p class="eyebrow" id="target-summary">Observing forecast</p><h2 id="result-title">Upcoming sightings</h2></div></div>
+<div class="tools" id="filters" hidden>
+<label class="toggle"><input id="visible-only" type="checkbox" checked> Likely visible only</label>
+<label for="duration">Minimum visible time
+<select id="duration"><option value="0">Any duration</option><option value="60" selected>1 minute</option><option value="120">2 minutes</option><option value="180">3 minutes</option><option value="300">5 minutes</option></select></label>
+</div>
 <div id="status" class="status" role="status" aria-live="polite">Loading orbital data…</div>
-<p><button id="download-calendar" type="button" class="quiet" disabled>Full passes · ICS</button> <span class="fine">Exports the displayed passes with UTC event times. Recalculate before observing. The downloaded calendar does not update itself.</span></p>
-<div class="tools" id="filters" hidden><label for="duration">Minimum continuous visible time
-<select id="duration"><option value="0">Any duration</option><option value="60">1 minute</option><option value="120">2 minutes</option><option value="180">3 minutes</option></select></label><label class="toggle"><input id="visible-only" type="checkbox"> Likely visible only</label><p id="timezone-label" class="fine"></p></div>
-<p id="match-count" role="status"></p><p><button id="visible-calendar" class="quiet" type="button" disabled>Observing windows only · ICS</button></p>
+<p id="timezone-label"></p><p id="match-count" tabindex="-1" role="status"></p>
+<p class="fine">A sighting needs a sunlit satellite and the Sun at least 6° below your horizon. Clouds, brightness and obstructions still matter.</p>
+<p class="fine" id="uncertainty" hidden>“Tentative” means the orbit has been projected a week or more ahead. Reload on the day to check for changes.</p>
+<p class="fine"><span id="data-age">Orbital data from CelesTrak</span> · <a href="./elements.json">Orbit data used</a></p>
+<details class="exports">
+<summary>Save a calendar or CSV</summary>
+<p>Save just the time to watch, or the full path above your elevation cutoff. Each download follows the displayed filters and includes your coordinates. Calendar events use UTC and stay fixed after download.</p>
+<div class="download-row"><button id="visible-calendar" type="button" disabled>Observing windows · ICS</button>
+<button id="download-calendar" type="button" class="quiet" disabled>Full passes · ICS</button>
+<button id="download" type="button" class="quiet" disabled>Export CSV</button></div>
+</details>
 <div id="passes" class="passes"></div>
-<details class="panel methodology"><summary>How these predictions work</summary><p>SGP4 projects each orbit from a dated set of CelesTrak elements. A pass is the time the satellite clears your selected elevation. The Watch line gives the shorter observing window when only part of a pass meets the visibility tests. A likely visible window requires sunlight on the satellite and the Sun at least 6° below your horizon. Clouds, nearby obstructions, equipment and satellite brightness can affect sighting.</p><p>Pass start and end times are estimated to within a second by the threshold calculation. Illumination windows and peak elevations use 5-second samples. Real orbital error can be larger, especially after an orbit change or with old data.</p><p><a href="https://celestrak.org/NORAD/documentation/gp-data-formats.php">CelesTrak GP format</a> · <a href="https://celestrak.org/usage-policy.php">Retrieval policy</a> · <a href="https://www.nasa.gov/spot-the-station/">NASA Spot the Station</a> · <a href="./vendor/SATELLITE-LICENSE.md">Satellite.js licence</a></p></details>
+<details class="panel methodology"><summary>How these predictions work</summary><p>SGP4 projects each orbit from a dated set of CelesTrak elements. A pass is the time the satellite clears your selected elevation. The sighting rows show when to start looking, how long to watch and the highest elevation during that window. Open a row for the full pass. Clear “Likely visible only” to include daylight and shadow passes and ignore the duration filter. A likely visible window requires sunlight on the satellite and the Sun at least 6° below your horizon. Clouds, nearby obstructions, equipment and satellite brightness can affect sighting.</p><p>Use the compass direction to face the right way. The angle above that direction is the height above the horizon. Straight overhead is 90°. The full pass starts and ends at your chosen elevation unless the forecast cuts it short. Illumination windows and peak elevations use 5-second samples. Real orbital error can be larger, especially after an orbit change or with old data.</p><p>The planner looks up to 14 days ahead and stops 16 days after the orbit epoch. It rejects elements ten days old or older. The one-week flag is a planning reminder. Even nearer times can change. NASA may use a different orbit, observer location or sighting criteria, so its list can differ.</p><p><a href="https://celestrak.org/NORAD/documentation/gp-data-formats.php">CelesTrak GP format</a> · <a href="https://celestrak.org/usage-policy.php">Retrieval policy</a> · <a href="https://www.nasa.gov/spot-the-station/">NASA Spot the Station</a> · <a href="./vendor/SATELLITE-LICENSE.md">Satellite.js licence</a></p></details>
 </section>
 </div>
 </main>
 <footer class="wrap foot"><p><a href="https://celestrak.org/NORAD/elements/">CelesTrak orbital elements ↗</a> · <a href="https://coolcode.ca/nightfinder/">Plan an astronomy session ↗</a></p> <a href="https://coolcode.ca/report/?tool=satpasses" referrerpolicy="no-referrer">Report an issue</a></footer>
 <noscript>Enable JavaScript to calculate satellite passes.</noscript>
-<script type="module" src="./app.mjs"></script>
+<script type="module" src="./app.mjs?v=14"></script>
 </body>
 </html>

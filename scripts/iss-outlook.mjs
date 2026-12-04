@@ -37,7 +37,7 @@ const html = `<!doctype html><html lang="en-CA"><head><meta charset="utf-8"><met
 <link rel="canonical" href="${base}${route}"><link rel="stylesheet" href="../style.css"><script defer src="/assets/tool-metrics.js" referrerpolicy="no-referrer"></script></head>
 <body data-tool-id="satpasses"><header class="mast"><div class="wrap mast-inner"><a href="https://coolcode.ca/">CoolCode.ca</a><a href="../">Satellite Pass</a></div></header>
 <main class="wrap outlook"><h1>ISS observing windows across Canada</h1>
-<p>${end ? 'Outlook from <strong>' + utc(start) + '</strong> through <strong>' + utc(end) + '</strong>.' : 'The orbit epoch falls outside the planner’s ten-day prediction range.'}
+<p>${end ? 'Outlook from <strong>' + utc(start) + '</strong> through <strong>' + utc(end) + '</strong>.' : 'The orbit epoch falls outside the planner’s accepted age range.'}
 This table shows the first continuous window lasting at least one minute at each capital’s city centre. Select a city for an updated local plan or to change the elevation cutoff.</p>
 <div class="outlook-scroll" tabindex="0" role="region" aria-label="Observing windows by capital"><table><thead><tr><th scope="col">Capital</th><th scope="col">Local start</th><th scope="col">Duration</th><th scope="col">Start → finish bearing and elevation</th><th scope="col">Highest visible elevation</th></tr></thead><tbody>${rows.join('')}</tbody></table></div>
 <h2>What qualifies for the table?</h2><p>The ISS must clear 10° elevation while sunlit, with the Sun at least 6° below the observer’s horizon. The start and finish directions describe the predicted visible stretch. A pass can continue after the station enters Earth’s shadow. Cloud, local obstructions and brightness affect sightings.</p>
