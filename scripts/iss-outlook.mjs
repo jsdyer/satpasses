@@ -1,5 +1,6 @@
 /** Render the dated, crawlable outlook from the exact elements deployed with the calculator. */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { localFormatter } from '../dist/time.mjs';
 import { places } from '../dist/places.mjs';
 import { direction, forecastEnd, observerAt, predict, visibleWindows, windowDuration } from '../dist/orbits.mjs';
 
@@ -15,10 +16,10 @@ const rows = places.filter(place => place.region).map(place => {
   const link = '<a href="../?site=' + place.id + '">' + place.name + '</a>';
   let cells;
   if (window) {
-    const format = new Intl.DateTimeFormat('en-CA', {timeZone:place.zone, month:'short', day:'numeric',
+    const format = localFormatter(place.zone, {month:'short', day:'numeric',
       hour:'2-digit', minute:'2-digit', second:'2-digit', hourCycle:'h23', timeZoneName:'shortOffset'});
     const pointing = p => direction(p.azimuth) + ' at ' + Math.round(p.elevation) + '°';
-    cells = '<td><time datetime="' + new Date(window.start).toISOString() + '">' + format.format(window.start) +
+    cells = '<td><time datetime="' + new Date(window.start).toISOString() + '">' + format(window.start) +
       '</time><small>' + utc(window.start) + '</small></td><td>' + windowDuration(window) + '</td><td>' +
       pointing(window.first) + ' → ' + pointing(window.last) + '</td><td>' + Math.round(window.peak.elevation) + '°</td>';
   } else {

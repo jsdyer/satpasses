@@ -1,4 +1,5 @@
 import { direction, observerAt, predict, visibleWindows, windowDuration, forecastEnd, observingEvents } from './orbits.mjs';
+import { localFormatter, displayZone } from './time.mjs';
 import { places } from './places.mjs';
 import {passCalendar} from './calendar.mjs';
 
@@ -24,7 +25,7 @@ function setStatus(message, style = '') {
   el('status').className = ['status', style].filter(Boolean).join(' ');
 }
 function clock(time) {
-  return timeFormat.format(time);
+  return timeFormat(time);
 }
 function sky(point) {
   return direction(point.azimuth) + ' ' + degrees(point.azimuth);
@@ -68,6 +69,12 @@ function passCard(pass) {
   peak.append(make('strong', degrees(pass.peak.elevation)), make('small', 'Peak elevation'));
   summary.append(head, peak, make('span', sky(pass.rise) + ' → ' + sky(pass.set), 'directions'),
     make('span', pass.visible ? 'Likely visible' : 'Daylight or shadow', pass.visible ? 'flag visible' : 'flag'));
+  const windows = visibleWindows(pass, Number(el('duration').value));
+  for (const window of windows) {
+    summary.append(make('span', 'Watch ' + clock(window.start) + '–' + clock(window.end) +
+      ' · ' + windowDuration(window) + ' · ' + sky(window.first) + ' → ' + sky(window.last) +
+      ' · visible peak ' + degrees(window.peak.elevation), 'watch'));
+  }
   const view = make('div', undefined, 'pass-detail');
   view.append(elevationPlot(pass));
   const facts = make('dl', undefined, 'pass-facts');
@@ -79,7 +86,7 @@ function passCard(pass) {
   }
   view.append(facts);
   if (pass.visible) {
-    for (const window of visibleWindows(pass, Number(el('duration').value))) {
+    for (const window of windows) {
       view.append(make('p', 'Likely visible ' + clock(window.start) + ' to ' + clock(window.end) +
         ' (' + windowDuration(window) + '). Start looking ' + sky(window.first) + ' at ' + degrees(window.first.elevation) +
         '. Highest visible point ' + degrees(window.peak.elevation) + ' toward ' + direction(window.peak.azimuth) +
@@ -109,15 +116,11 @@ function renderPasses() {
   }
   let previous;
   for (const pass of view) {
-    const date = dateFormat.format(pass.start);
+    const date = dateFormat(pass.start);
     if (date !== previous) output.append(make('h3', date, 'result-day'));
     previous = date;
     output.append(passCard(pass));
   }
-}
-
-function calendar(timeZone, options) {
-  return new Intl.DateTimeFormat('en-CA', { ...options, ...(timeZone ? { timeZone } : {}) });
 }
 
 function calculate() {
@@ -125,9 +128,10 @@ function calculate() {
   if (!target || !el('planner').reportValidity()) return;
   const place = presets.get(el('place').value);
   const selectedZone = el('zone').value;
-  const timezone = selectedZone === 'utc' ? 'UTC' : selectedZone === 'preset' ? place?.zone : undefined;
-  dateFormat = calendar(timezone, { weekday: 'long', month: 'long', day: 'numeric' });
-  timeFormat = calendar(timezone, { hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' });
+  const timezone = selectedZone === 'utc' ? 'UTC' :
+    (selectedZone === 'preset' && place?.zone) || Intl.DateTimeFormat().resolvedOptions().timeZone;
+  dateFormat = localFormatter(timezone, { weekday: 'long', month: 'long', day: 'numeric' });
+  timeFormat = localFormatter(timezone, { hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' });
   const lat = Number(el('lat').value);
   const lon = Number(el('lon').value);
   const altitude = Number(el('altitude').value);
@@ -137,7 +141,8 @@ function calculate() {
   const end = forecastEnd(target.omm.EPOCH, start, requestedEnd);
   config = { start, end, target, lat, lon, altitude, threshold };
   el('target-summary').textContent = target.name + ' · NORAD ' + target.omm.NORAD_CAT_ID;
-  el('timezone-label').textContent = timeFormat.resolvedOptions().timeZone + ' · elevation ≥ ' + threshold + '°';
+  const zoneLabel = displayZone(timezone, start) !== timezone ? timezone + ' (UTC−7)' : timezone;
+  el('timezone-label').textContent = zoneLabel + ' · elevation ≥ ' + threshold + '°';
   const age = (start - Date.parse(target.omm.EPOCH)) / hours;
   if (end === null) {
     results = [];
@@ -194,7 +199,17 @@ el('place').addEventListener('change', () => {
   el('altitude').value = 0;
   if (data) calculate();
 });
-for (const id of ['lat', 'lon']) el(id).addEventListener('input', () => { el('place').value = 'custom'; });
+for (const id of ['lat', 'lon', 'altitude']) el(id).addEventListener('input', () => {
+  if (id !== 'altitude') el('place').value = 'custom';
+  if (!data) return;
+  // Never let the old location's forecast or exports masquerade as the new one.
+  results = [];
+  el('filters').hidden = true;
+  el('passes').replaceChildren();
+  el('match-count').textContent = '';
+  for (const button of ['download', 'download-calendar', 'visible-calendar']) el(button).disabled = true;
+  setStatus('Observer changed. Choose Calculate passes to update the forecast.');
+});
 el('planner').addEventListener('submit', event => {
   event.preventDefault();
   calculate();
@@ -230,9 +245,9 @@ try {
 
 function updateAge() {
   const object = data.objects[Number(el('satellite').value)];
-  const utc = calendar('UTC', { month: 'short', day: 'numeric', year: 'numeric',
+  const utc = localFormatter('UTC', { month: 'short', day: 'numeric', year: 'numeric',
     hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
   const age = Math.round(Math.max(0, (Date.now() - Date.parse(object.omm.EPOCH)) / hours));
-  el('data-age').textContent = 'Orbit epoch ' + utc.format(Date.parse(object.omm.EPOCH)) + ' UTC (' + age +
-    ' h ago) · snapshot ' + utc.format(Date.parse(data.retrieved)) + ' UTC';
+  el('data-age').textContent = 'Orbit epoch ' + utc(Date.parse(object.omm.EPOCH)) + ' UTC (' + age +
+    ' h ago) · snapshot ' + utc(Date.parse(data.retrieved)) + ' UTC';
 }

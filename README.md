@@ -1,11 +1,13 @@
 # Satellite Pass
 
-A browser-only planner for ISS, Tiangong, Hubble, Terra, Aqua, and Envisat passes. Select a Canadian preset or enter coordinates, then inspect pass directions, peak altitude above the horizon and likely visible windows. The elevation chart and CSV use the chosen threshold. Calendar days are displayed in the preset time zone, in your browser time zone or in UTC. CSV timestamps are UTC. Observer coordinates stay on the device.
+A browser-only planner for ISS, Tiangong, Hubble, Terra, Aqua, and Envisat passes. Select a Canadian preset or enter coordinates, then inspect pass directions, peak altitude above the horizon and likely visible windows. Each qualifying pass shows a Watch line with the predicted observing interval, directions and highest visible elevation. Editing coordinates or altitude clears the previous results and exports until recalculation. The elevation chart and CSV use the chosen threshold. Calendar days are displayed in the preset time zone, in your browser time zone or in UTC. CSV timestamps are UTC. Observer coordinates stay on the device.
+
+The planner and capitals outlook apply [B.C.’s Pacific time change](https://news.gov.bc.ca/releases/2026AG0013-000209) to America/Vancouver from March 8, 2026, including on browsers with older time-zone data. Check the time-zone database on a device importing UTC calendar events.
 
 ## Build and test
 
 1. Run `python3 scripts/build.py` from the repository root. This produces `dist/` with a trimmed orbital snapshot and a pinned local copy of Satellite.js.
-2. Run `node --test tests/orbits.test.mjs` after building.
+2. Run `node --test tests/*.test.mjs` after building.
 3. Use `python3 -m http.server 8000 --directory dist` for a local HTTP preview.
 
 Use `--elements /path/to/visual.json` to build from a previously downloaded CelesTrak visual-group response. The output records retrieval time (file modification time for a supplied file) and the separate orbit epoch for each object.

@@ -93,3 +93,5 @@ summary{cursor:pointer;font-weight:700}
 #match-count { margin-top:.75rem; }
 
 .outlook td small {display:block; color:var(--muted); white-space:nowrap;}
+
+.pass-summary .watch{grid-column:1/-1;color:var(--green);font-weight:650;font-size:.87rem;line-height:1.45}
