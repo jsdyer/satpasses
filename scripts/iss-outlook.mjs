@@ -34,7 +34,7 @@ const route = 'canadian-iss-outlook/';
 const html = `<!doctype html><html lang="en-CA"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>ISS observing windows for 13 Canadian capitals · Satellite Pass</title>
 <meta name="description" content="Find the first predicted sunlit ISS window lasting at least a minute above each Canadian provincial and territorial capital. See local time, direction and elevation.">
-<link rel="canonical" href="${base}${route}"><link rel="stylesheet" href="../style.css"><script defer src="/assets/tool-metrics.js" referrerpolicy="no-referrer"></script></head>
+<link rel="canonical" href="${base}${route}"><link rel="icon" type="image/svg+xml" href="../mark.svg"><link rel="stylesheet" href="../style.css"><script defer src="/assets/tool-metrics.js" referrerpolicy="no-referrer"></script></head>
 <body data-tool-id="satpasses"><header class="mast"><div class="wrap mast-inner"><a href="https://coolcode.ca/">CoolCode.ca</a><a href="../">Satellite Pass</a></div></header>
 <main class="wrap outlook"><h1>ISS observing windows across Canada</h1>
 <p>${end ? 'Outlook from <strong>' + utc(start) + '</strong> through <strong>' + utc(end) + '</strong>.' : 'The orbit epoch falls outside the planner’s accepted age range.'}

@@ -124,3 +124,20 @@ summary{cursor:pointer;font-weight:700}
 @media(max-width:610px) {
   .fields { grid-template-columns:repeat(2,minmax(0,1fr)) }
 }
+
+h1::before {
+  content: "";
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+  margin-right: .25em;
+  vertical-align: -.15em;
+  background: url("./mark.svg") center / contain no-repeat;
+}
+:root { --ink:#17274e; --muted:#485671; --paper:#eef3fa; --panel:#fff; --line:#bac8db; --coal:#17274e; --signal:#ffcf65; --green:#184e85; }
+.mast-inner { min-height:3rem; }
+.hero-wrap { padding-block:1rem 1.2rem; }
+.hero h1 { font-size:clamp(2rem,5.1vw,4rem); line-height:1.06; letter-spacing:-.055em; margin:.35rem 0 .55rem; }
+.orbital i { border-color:#81aed4; }
+.orbital span { background:#ffcf65; box-shadow:0 0 24px #ffcf655e; }
+.layout { padding-top:1.2rem; }
