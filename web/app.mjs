@@ -173,6 +173,13 @@ function renderPasses() {
 
 function calculate() {
   const target = data?.objects[Number(el('satellite').value)];
+  const radio = el('radio');
+  const norad = target?.omm.NORAD_CAT_ID;
+  radio.hidden = ![25544,48274,27424,25994,59588].includes(norad);
+  if (!radio.hidden) {
+    radio.href = 'https://coolcode.ca/orbitalcensus/?norad=' + norad + '#radio';
+    radio.textContent = 'Hear ' + target.name + ' in Orbital Census →';
+  }
   if (!target || !el('planner').reportValidity()) return;
   const place = presets.get(el('place').value);
   const selectedZone = el('zone').value;
@@ -295,6 +302,22 @@ try {
   if (!data.objects?.length || !Number.isFinite(Date.parse(data.retrieved))) throw new Error('Invalid snapshot');
   const picker = el('satellite');
   picker.replaceChildren(...data.objects.map((target, index) => new Option(target.omm.NORAD_CAT_ID === 25544 ? 'ISS · Crewed station' : target.name, index)));
+  const requested = new URLSearchParams(location.search).get('norad');
+  if (requested) {
+    const index = data.objects.findIndex(o => String(o.omm.NORAD_CAT_ID) === requested);
+    if (index >= 0) picker.selectedIndex = index;
+    else {
+      el('norad-notice').textContent = 'The linked object is missing from this orbit snapshot. Choose another satellite in the planner.';
+      el('norad-notice').hidden = false;
+      picker.prepend(new Option('Choose an available satellite', '-1', true, true));
+      picker.value = '-1';
+      setStatus('No forecast for the linked satellite. Choose a satellite to continue.', 'warn');
+      picker.addEventListener('change', () => {
+        el('norad-notice').hidden = true;
+        picker.options[0].remove();
+      }, {once:true});
+    }
+  }
   picker.disabled = false;
   el('calculate').disabled = false;
   calculate();

@@ -1,6 +1,6 @@
 # Satellite Pass
 
-A browser-only planner for ISS, Tiangong, Hubble, Terra, Aqua, and Envisat passes. Select a Canadian preset or enter coordinates, then inspect pass directions, peak altitude above the horizon and likely visible windows. The default view shows the next 14 days of likely sightings lasting at least one minute. It gives the time to start looking, duration, highest visible elevation and directions at both ends. Expand a sighting to see the full path above your cutoff. Editing coordinates or altitude clears the previous results and exports until recalculation. The elevation chart and CSV use the chosen threshold. Calendar days are displayed in the preset time zone, in your browser time zone or in UTC. CSV timestamps are UTC. Observer coordinates stay on the device.
+A browser-only planner for ISS, Tiangong, Hubble, Terra, Aqua, Envisat and ACS3 passes. Select a Canadian preset or enter coordinates, then inspect pass directions, peak altitude above the horizon and likely visible windows. The default view shows the next 14 days of likely sightings lasting at least one minute. It gives the time to start looking, duration, highest visible elevation and directions at both ends. Expand a sighting to see the full path above your cutoff. Editing coordinates or altitude clears the previous results and exports until recalculation. The elevation chart and CSV use the chosen threshold. Calendar days are displayed in the preset time zone, in your browser time zone or in UTC. CSV timestamps are UTC. Observer coordinates stay on the device.
 
 The planner and capitals outlook apply [B.C.’s Pacific time change](https://news.gov.bc.ca/releases/2026AG0013-000209) to Vancouver, Victoria and Langley (UTC−7). [Edmonton](https://www.alberta.ca/albertas-new-time-system-abt) and [Yellowknife](https://www.gov.nt.ca/en/newsroom/northwest-territories-ends-seasonal-time-change) stay on UTC−6. These offsets apply from the final spring clock change on March 8, 2026, including on browsers with older time-zone data. Check the time-zone database on a device importing UTC calendar events.
 
@@ -43,3 +43,13 @@ Public GitHub repositories can have scheduled workflows disabled after 60 days o
 
 This is an interim mitigation, not a scheduling guarantee: GitHub does not document active-workflow renewal as a permanent exemption, and scheduled runs can be delayed or dropped. A scheduler on our own Linux server is the planned independent trigger. The guard does not collect data, create dummy commits, or change source/check timestamps; successful collection and published data freshness still need monitoring.
 <!-- /schedule-reliability -->
+
+## Linked objects
+
+[Open Tiangong](https://coolcode.ca/satpasses/?norad=48274) or add a NORAD
+number to a preset link, e.g. `?site=halifax&norad=25544`. The planner
+selects the exact catalogue ID available in the current CelesTrak visual
+snapshot. Missing objects give a notice instead of substituting another pass.
+Five objects link back to the dated SatNOGS audio in Orbital Census. Only the
+object identifier goes into that link. A recording elsewhere does not predict
+reception at your location.

@@ -24,6 +24,7 @@ OBJECTS = {
     25994: ("Terra", "Earth observation"),
     27424: ("Aqua", "Earth observation"),
     27386: ("Envisat", "Retired Earth observation"),
+    59588: ("ACS3", "Solar sail"),
 }
 NUMERIC = ("MEAN_MOTION", "ECCENTRICITY", "INCLINATION", "RA_OF_ASC_NODE",
            "ARG_OF_PERICENTER", "MEAN_ANOMALY", "BSTAR", "MEAN_MOTION_DOT", "MEAN_MOTION_DDOT")
