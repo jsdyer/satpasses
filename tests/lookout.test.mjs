@@ -77,4 +77,8 @@ test('December Vancouver sightings agree with the eight NASA Spot the Station li
   const morning=passes.find(p=>p.windows.includes(reference[6]));
   assert.ok(reference[6].start-morning.start>2*60000);
   assert.ok(reference[6].first.elevation>25);
+  // Independent Skyfield 1.55 / JPL DE421 topocentric check at Vancouver,
+  // 49.2827 N, 123.1207 W, 0 m, no refraction. Allow one step near shadow exit.
+  assert.ok(Math.abs(reference[6].first.sunAltitude + 24.484)<0.025);
+  assert.ok(Math.abs(reference[6].start-Date.parse('2026-12-16T13:24:07Z'))<5000);
 });

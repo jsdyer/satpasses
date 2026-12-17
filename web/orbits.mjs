@@ -1,12 +1,25 @@
 import {
-  degreesToRadians, ecfToLookAngles, eciToEcf, gstime, jday, json2satrec,
-  propagate, radiansToDegrees, sunPos,
+  degreesToRadians, dopplerFactor, ecfToLookAngles, eciToEcf, geodeticToEcf, gstime, jday, json2satrec,
+  propagate, radiansToDegrees,
 } from './vendor/satellite.mjs';
 
 const AU = 149597870.7;
 const EARTH = 6378.137;
 const SUN = 695700;
 const CIVIL_TWILIGHT = -6;
+
+// USNO Astronomical Applications Department, https://aa.usno.navy.mil/faq/sun_approx
+// Approximate apparent equatorial vector of date (km). The mean anomaly's
+// epoch and daily motion are both in degrees. Convert their sum to radians.
+export function sunVector(julianDay) {
+  const days = julianDay - 2451545;
+  const g = degreesToRadians(357.529 + 0.98560028 * days);
+  const lon = degreesToRadians(280.459 + 0.98564736 * days +
+    1.915 * Math.sin(g) + 0.020 * Math.sin(2 * g));
+  const tilt = degreesToRadians(23.439 - 0.00000036 * days);
+  const r = AU * (1.00014 - 0.01671 * Math.cos(g) - 0.00014 * Math.cos(2 * g));
+  return [r * Math.cos(lon), r * Math.sin(lon) * Math.cos(tilt), r * Math.sin(lon) * Math.sin(tilt)];
+}
 
 export function observerAt(lat, lon, altitude) {
   return { latitude: degreesToRadians(lat), longitude: degreesToRadians(lon), height: altitude / 1000 };
@@ -27,17 +40,22 @@ export function inEarthShadow(position, toSun) {
 
 function sampler(omm, observer) {
   const record = json2satrec(omm);
+  const station = geodeticToEcf(observer);
   return (time, withSun = false) => {
     const date = new Date(time);
     const state = propagate(record, date);
     if (!state?.position) return null;
     const sidereal = gstime(date);
-    const look = ecfToLookAngles(observer, eciToEcf(state.position, sidereal));
+    const position = eciToEcf(state.position, sidereal);
+    const look = ecfToLookAngles(observer, position);
     const result = { time, elevation: radiansToDegrees(look.elevation),
       azimuth: (radiansToDegrees(look.azimuth) + 360) % 360, range: look.rangeSat };
     if (!Number.isFinite(result.elevation)) return null;
     if (withSun) {
-      const sun = sunPos(jday(date)).rsun.map(x => x * AU);
+      // Rotate the inertial velocity into the same axes. Satellite.js accounts
+      // for station rotation internally when projecting the relative velocity.
+      result.doppler = dopplerFactor(station, position, eciToEcf(state.velocity, sidereal)) - 1;
+      const sun = sunVector(jday(date));
       const [x, y, z] = sun;
       const sunLook = ecfToLookAngles(observer, eciToEcf({ x, y, z }, sidereal));
       result.sunAltitude = radiansToDegrees(sunLook.elevation);

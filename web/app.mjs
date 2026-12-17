@@ -1,6 +1,7 @@
-import { direction, observerAt, predict, visibleWindows, windowDuration, forecastEnd, tentative, observingEvents } from './orbits.mjs?v=14';
+import { direction, observerAt, predict, visibleWindows, windowDuration, forecastEnd, tentative, observingEvents } from './orbits.mjs?v=16';
+import { createPreview } from './track.mjs?v=16';
 import { localFormatter, zoneLabel } from './time.mjs';
-import { places } from './places.mjs';
+import { places } from './places.mjs?v=16';
 import {passCalendar} from './calendar.mjs';
 
 const el = id => document.getElementById(id);
@@ -11,6 +12,7 @@ const svgNS = 'http://www.w3.org/2000/svg';
 let data;
 let results = [];
 let config;
+let shortDate;
 let timeFormat;
 let dateFormat;
 
@@ -43,6 +45,8 @@ function pointing(point) {
 function through(start, end) {
   return (dateFormat(start) === dateFormat(end) ? '' : dateFormat(end) + ' ') + clock(end);
 }
+const preview = createPreview({el, clock, date: time=>dateFormat(time), short: time=>shortDate(time), through, sky,
+  direction, degrees, duration:windowDuration, tentative});
 function svg(tag, attributes) {
   const node = document.createElementNS(svgNS, tag);
   for (const [name, value] of Object.entries(attributes)) node.setAttribute(name, value);
@@ -89,6 +93,7 @@ function passCard(pass) {
     if (windows.length > 1) summary.append(make('span', 'Open for all ' + windows.length + ' observing windows.', 'watch'));
   } else {
     cell(pass.clippedStart ? 'In progress' : 'Pass starts', clock(pass.start));
+    cell('Duration', windowDuration(pass));
     cell('Full peak', degrees(pass.peak.elevation));
     cell('Full path', direction(pass.rise.azimuth) + ' → ' + direction(pass.set.azimuth));
     const reason = pass.samples.every(p => !p.sunlit) ? 'Earth’s shadow' :
@@ -110,7 +115,10 @@ function passCard(pass) {
       make('dd', sky(point) + ' · elevation ' + degrees(point.elevation) + ' · ' + Math.round(point.range).toLocaleString() + ' km'));
     facts.append(fact);
   }
-  view.append(facts);
+  const explore = make('button', 'Preview this path ↑', 'quiet');
+  explore.type = 'button';
+  explore.addEventListener('click', () => preview.select(pass));
+  view.append(facts, explore);
   if (pass.visible) {
     for (const window of windows) {
       view.append(make('p', 'Likely visible ' + clock(window.start) + ' to ' + through(window.start, window.end) +
@@ -131,9 +139,16 @@ function renderPasses() {
   const output = el('passes');
   output.replaceChildren();
   const visibleOnly = el('visible-only').checked;
+  el('iss-radio').hidden = visibleOnly || config?.target.omm.NORAD_CAT_ID!==25544;
+  document.querySelector('.try-radio').hidden = !visibleOnly && el('place').value==='surrey' && config?.target.omm.NORAD_CAT_ID===25544;
   el('duration').disabled = !visibleOnly;
+  el('duration-wrap').hidden = !visibleOnly;
+  el('mode-note').textContent = visibleOnly
+    ? 'These times cover the sunlit stretch in a dark enough sky. Clouds, obstructions and brightness still matter.'
+    : 'Radio includes daylight and shadow. Doppler shifts a steady signal higher as the satellite approaches and lower as it moves away. This example cannot tell whether a transmitter is on.';
   el('result-title').textContent = visibleOnly ? 'Upcoming sightings' : 'All upcoming passes';
   const view = shownPasses();
+  preview.render(view,config,visibleOnly,pass => visibleWindows(pass,minimum()));
   const hasWindow = view.some(pass => visibleWindows(pass, minimum()).length);
   el('match-count').textContent = visibleOnly
     ? view.length + ' of ' + results.length + ' passes meet your visibility filters.'
@@ -158,7 +173,7 @@ function renderPasses() {
     if (minimum() && results.some(pass => pass.visible))
       action('Include shorter sightings', () => { el('duration').value = '0'; renderPasses(); });
     if (results.length)
-      action('Show all passes', () => { el('visible-only').checked = false; renderPasses(); });
+      action('Show all passes', () => { el('radio-mode').checked = true; renderPasses(); });
     output.append(box);
     return;
   }
@@ -176,15 +191,22 @@ function calculate() {
   const radio = el('radio');
   const norad = target?.omm.NORAD_CAT_ID;
   radio.hidden = ![25544,48274,27424,25994,59588].includes(norad);
+  el('radio-links').hidden = radio.hidden;
+  if (radio.hidden) radio.removeAttribute('href');
+  el('iss-radio').hidden = el('visible-only').checked || norad!==25544;
   if (!radio.hidden) {
     radio.href = 'https://coolcode.ca/orbitalcensus/?norad=' + norad + '#radio';
-    radio.textContent = 'Hear ' + target.name + ' in Orbital Census →';
+    radio.textContent = 'Hear an archived ' + (norad===25544 ? 'ISS' : target.name) + ' signal in Orbital Census →';
   }
-  if (!target || !el('planner').reportValidity()) return;
+  if (!target) return;
+  if (!presets.has(el('place').value) && el('place').value!=='custom') return;
+  if (!el('planner').checkValidity()) el('advanced').open=true;
+  if (!el('planner').reportValidity()) return;
   const place = presets.get(el('place').value);
   const selectedZone = el('zone').value;
   const timezone = selectedZone === 'utc' ? 'UTC' :
     (selectedZone === 'preset' && place?.zone) || Intl.DateTimeFormat().resolvedOptions().timeZone;
+  shortDate = localFormatter(timezone, {day:'numeric', month:'short'});
   dateFormat = localFormatter(timezone, { weekday: 'long', month: 'long', day: 'numeric' });
   timeFormat = localFormatter(timezone, { hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' });
   const lat = Number(el('lat').value);
@@ -194,9 +216,12 @@ function calculate() {
   const start = Date.now();
   const requestedEnd = start + Number(el('window').value) * 24 * hours;
   const end = forecastEnd(target.omm.EPOCH, start, requestedEnd);
-  config = { start, end, requestedEnd, target, lat, lon, altitude, threshold };
-  el('target-summary').textContent = target.name + ' · ' + target.description + ' · NORAD ' + target.omm.NORAD_CAT_ID;
-  el('timezone-label').textContent = zoneLabel(timezone, start) + ' · elevation ≥ ' + threshold + '°';
+  config = { start, end, requestedEnd, target, lat, lon, altitude, threshold, timezone };
+  const label = zoneLabel(timezone,start);
+  const offset = label.match(/\((UTC[^)]+)\)/)?.[1] || label;
+  el('settings-label').textContent = el('window').selectedOptions[0].text+' · '+threshold+'° minimum · '+offset;
+  el('target-summary').textContent = target.name + (norad === 25544 ? '' : ' · ' + target.description) + ' · NORAD ' + norad;
+  el('timezone-label').textContent = (place?.name || 'Custom site')+' · '+(selectedZone==='browser'||!place && selectedZone!=='utc'?'Device time · ':'')+offset;
   updateAge();
   const age = (start - Date.parse(target.omm.EPOCH)) / hours;
   if (end === null) {
@@ -205,12 +230,13 @@ function calculate() {
     renderPasses();
     el('passes').replaceChildren();
     el('timezone-label').textContent = '';
+    el('mode-note').textContent = '';
     el('match-count').textContent = '';
     setStatus('The selected orbit epoch is too far from today for a useful forecast. Check the source or choose a different satellite.', 'warn');
     return;
   }
   results = predict(target.omm, observerAt(lat, lon, altitude), start, end, threshold);
-  const message = dateFormat(start) + ' ' + clock(start) + ' to ' + dateFormat(end) + ' ' + clock(end) +
+  const message = 'Forecast from '+shortDate(start) + ' ' + clock(start) + ' to ' + shortDate(end) + ' ' + clock(end) + ' · '+offset +
     (end < requestedEnd ? '. Shortened because the orbit data is older than two days.' : '.');
   const nearingStale = age > 72 || (start - Date.parse(data.retrieved)) / hours > 48;
   setStatus(message + (nearingStale ? ' The orbital data is aging. Times may drift.' : ''), nearingStale ? 'warn' : '');
@@ -245,7 +271,17 @@ function exportPasses() {
 }
 
 el('place').replaceChildren(...places.map(p => new Option(p.name, p.id)), new Option('Custom coordinates', 'custom'));
-const linked = presets.get(new URLSearchParams(location.search).get('site'));
+const params = new URLSearchParams(location.search);
+const linked = presets.get(params.get('site'));
+if (params.get('view')==='radio') el('radio-mode').checked=true;
+if (matchMedia('(max-width:885px)').matches) el('advanced').open=false;
+if (params.has('site') && !linked) {
+  el('place').prepend(new Option('Choose a location', '', true, true));
+  el('place').value='';
+  el('lat').value=el('lon').value='';
+  setStatus('This city is unavailable. Choose a location to calculate passes.', 'warn');
+  el('place').addEventListener('change',()=>el('place').options[0].remove(), {once:true});
+}
 if (linked) {
   el('place').value = linked.id;
   el('lat').value = linked.lat;
@@ -254,7 +290,11 @@ if (linked) {
 el('place').addEventListener('change', () => {
   const preset = presets.get(el('place').value);
   if (!preset) {
-    if (data) calculate();
+    el('advanced').open=true;
+    el('lat').focus();
+    el('lat').select();
+    if (data && el('planner').checkValidity()) calculate();
+    else if (data) setStatus('Enter coordinates to calculate passes.');
     return;
   }
   el('lat').value = preset.lat;
@@ -268,7 +308,10 @@ for (const id of ['lat', 'lon', 'altitude']) el(id).addEventListener('input', ()
   // Never let the old location's forecast or exports masquerade as the new one.
   results = [];
   config = null;
+  preview.hide();
   el('uncertainty').hidden = true;
+  el('settings-label').textContent = '';
+  el('mode-note').textContent = '';
   el('timezone-label').textContent = '';
   el('filters').hidden = true;
   el('passes').replaceChildren();
@@ -280,7 +323,7 @@ el('planner').addEventListener('submit', event => {
   event.preventDefault();
   calculate();
 });
-el('visible-only').addEventListener('change', renderPasses);
+for (const mode of ['visible-only','radio-mode']) el(mode).addEventListener('change', renderPasses);
 el('download').addEventListener('click', exportPasses);
 el('duration').addEventListener('change', renderPasses);
 function saveCalendar(events, name) {
@@ -299,11 +342,15 @@ try {
   const response = await fetch('./elements.json', { cache: 'no-cache' });
   if (!response.ok) throw new Error('HTTP ' + response.status);
   data = await response.json();
-  if (!data.objects?.length || !Number.isFinite(Date.parse(data.retrieved))) throw new Error('Invalid snapshot');
+  if (!Array.isArray(data.objects) || !data.objects.length || !Number.isFinite(Date.parse(data.retrieved))
+      || new Set(data.objects.map(row=>row.omm.NORAD_CAT_ID)).size!==data.objects.length
+      || data.objects.some(({omm})=>!Number.isSafeInteger(omm.NORAD_CAT_ID) || !Number.isFinite(Date.parse(omm.EPOCH)))) {
+    throw new Error('Invalid snapshot');
+  }
   const picker = el('satellite');
-  picker.replaceChildren(...data.objects.map((target, index) => new Option(target.omm.NORAD_CAT_ID === 25544 ? 'ISS · Crewed station' : target.name, index)));
-  const requested = new URLSearchParams(location.search).get('norad');
-  if (requested) {
+  picker.replaceChildren(...data.objects.map((target, index) => new Option(target.omm.NORAD_CAT_ID === 25544 ? 'ISS' : target.name, index)));
+  const requested = params.get('norad');
+  if (requested !== null) {
     const index = data.objects.findIndex(o => String(o.omm.NORAD_CAT_ID) === requested);
     if (index >= 0) picker.selectedIndex = index;
     else {
@@ -322,14 +369,25 @@ try {
   el('calculate').disabled = false;
   calculate();
 } catch {
+  data = null;
+  el('calculate').disabled = el('satellite').disabled = true;
+  el('satellite').replaceChildren(new Option('Snapshot unavailable',''));
   setStatus('Orbital data is unavailable. Reload to retry, or check the CelesTrak link below.', 'warn');
 }
+
+// A sleeping tab can otherwise keep showing yesterday's predictions as upcoming.
+function resume() {
+  if (document.hidden || !config || !data) return;
+  if (Date.now() - config.start > 60000) calculate();
+}
+window.addEventListener('pageshow', resume);
+document.addEventListener('visibilitychange', resume);
 
 function updateAge() {
   const object = data.objects[Number(el('satellite').value)];
   const utc = localFormatter('UTC', { month: 'short', day: 'numeric', year: 'numeric',
     hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
-  const age = Math.round(Math.max(0, (Date.now() - Date.parse(object.omm.EPOCH)) / hours));
-  el('data-age').textContent = 'Orbit epoch ' + utc(Date.parse(object.omm.EPOCH)) + ' UTC (' + age +
-    ' h ago) · snapshot ' + utc(Date.parse(data.retrieved)) + ' UTC';
+  const age = Math.round((Date.now() - Date.parse(object.omm.EPOCH)) / hours);
+  el('data-age').textContent = 'Orbit epoch ' + utc(Date.parse(object.omm.EPOCH)) + ' UTC (' + (age<0?'in '+(-age)+' h':age+' h ago') +
+    ') · snapshot ' + utc(Date.parse(data.retrieved)) + ' UTC';
 }

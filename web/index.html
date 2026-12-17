@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="description" content="Plan likely ISS and satellite sightings up to 14 days ahead. Check local times, duration, maximum height and where to look. Save observing windows to your calendar.">
+<meta name="description" content="Find ISS and satellite passes up to 14 days ahead. Play the path on a compass, explore radio Doppler shift and save local observing windows to your calendar.">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'self'">
 <title>ISS and Satellite Pass Calculator · CoolCode</title>
-<link rel="icon" type="image/svg+xml" href="./mark.svg"><link rel="stylesheet" href="./style.css?v=15">
+<link rel="icon" type="image/svg+xml" href="./mark.svg"><link rel="stylesheet" href="./style.css?v=16">
 <script defer src="/assets/tool-metrics.js" referrerpolicy="no-referrer"></script>
 <link rel="canonical" href="https://coolcode.ca/satpasses/">
 </head>
@@ -14,43 +14,78 @@
 <header class="mast"><div class="wrap mast-inner"><a class="brand" href="https://coolcode.ca/"><b aria-hidden="true">&gt;_</b> CoolCode<span>.ca</span></a><a href="https://github.com/jsdyer/satpasses">Source ↗</a></div></header>
 <main>
 <section class="hero"><div class="wrap hero-wrap">
-<div><p class="eyebrow">Orbital observation</p><h1>Satellite <em>Pass</em></h1><p>Find the next two weeks of likely ISS and satellite sightings. See when to look up, which way to face and how high to look.</p></div>
+<div><p class="eyebrow">Orbit planner</p><h1>Satellite <em>Pass</em></h1><p>Track the ISS and other satellites by eye or by radio.</p></div>
 <div class="orbital" aria-hidden="true"><i></i><i></i><i></i><span></span></div>
 </div></section>
 <div class="wrap layout">
 <form class="panel" id="planner">
 <h2>Plan a pass</h2>
-<label for="place">Observer preset</label>
+<label for="place">Where are you?</label>
 <select id="place">
 <option value="vancouver">Vancouver, BC</option>
 </select>
+<label for="satellite">Satellite</label><select id="satellite" disabled><option>Loading orbital data…</option></select>
+<p id="norad-notice" role="status" hidden></p>
+<details id="advanced" open><summary>Location &amp; forecast settings</summary>
+<p class="fine">Use negative longitude west of Greenwich. City presets use 0 m above the reference ellipsoid.</p>
 <div class="fields">
 <div><label for="lat">Latitude (°)</label><input id="lat" type="number" step="any" min="-90" max="90" value="49.2827" required></div>
 <div><label for="lon">Longitude (°)</label><input id="lon" type="number" step="any" min="-180" max="180" value="-123.1207" required></div>
-<div><label for="altitude">Altitude (m)</label><input id="altitude" type="number" step="1" min="-400" max="9000" value="0" required></div>
-<div><label for="min">Minimum elevation</label><select id="min"><option value="5">5°</option><option value="10" selected>10°</option><option value="20">20°</option><option value="30">30°</option><option value="45">45°</option></select></div>
+<div><label for="altitude">Height (m)</label><input id="altitude" type="number" step="1" min="-400" max="9000" value="0" required></div>
+<div><label for="min">Elevation cutoff</label><select id="min"><option value="5">5°</option><option value="10" selected>10°</option><option value="20">20°</option><option value="30">30°</option><option value="45">45°</option></select></div>
 </div>
-<label for="satellite">Satellite</label><select id="satellite" disabled><option>Loading orbital data…</option></select>
+
 <div class="fields">
 <div><label for="window">Look ahead</label><select id="window"><option value="1">24 hours</option><option value="3">3 days</option><option value="5">5 days</option><option value="7">7 days</option><option value="10">10 days</option><option value="14" selected>14 days</option></select></div>
 <div><label for="zone">Display times</label><select id="zone"><option value="preset">City</option><option value="browser">Device</option><option value="utc">UTC</option></select></div>
 </div>
 <button type="submit" id="calculate" disabled>Calculate passes →</button>
-<p class="fine">Calculations stay in your browser. Downloaded files include your coordinates. City uses the preset’s local time. Custom coordinates use device time unless you select UTC. Vancouver, Victoria and Langley use <a href="https://news.gov.bc.ca/releases/2026AG0013-000209">UTC−7 year-round from March 8, 2026</a>. <a href="https://www.alberta.ca/albertas-new-time-system-abt">Edmonton</a> and <a href="https://www.gov.nt.ca/en/newsroom/northwest-territories-ends-seasonal-time-change">Yellowknife</a> stay on UTC−6.</p><p><a href="./canadian-iss-outlook/">48-hour ISS outlook for 13 Canadian capitals</a></p>
-<p id="norad-notice" role="status" hidden></p>
-<p><a id="radio" hidden>Hear a recording of this satellite</a></p>
+<p class="fine">Coordinates stay on this device. Custom sites use device time unless you choose UTC.</p>
+</details>
+<p class="fine" id="settings-label"></p>
+
+<a class="outlook-link" href="./canadian-iss-outlook/">48-hour ISS outlook for 13 capitals →</a>
 </form>
 <section class="work" aria-labelledby="result-title">
 <div class="results-head"><div><p class="eyebrow" id="target-summary">Observing forecast</p><h2 id="result-title">Upcoming sightings</h2></div></div>
 <div class="tools" id="filters" hidden>
-<label class="toggle"><input id="visible-only" type="checkbox" checked> Likely visible only</label>
-<label for="duration">Minimum visible time
+<fieldset class="modes"><legend>Pass type</legend>
+<label><input id="visible-only" name="mode" value="visible" type="radio" checked><span>Sightings</span></label>
+<label><input id="radio-mode" name="mode" value="radio" type="radio"><span>Radio · all passes</span></label>
+</fieldset>
+<label id="duration-wrap" for="duration">At least
 <select id="duration"><option value="0">Any duration</option><option value="60" selected>1 minute</option><option value="120">2 minutes</option><option value="180">3 minutes</option><option value="300">5 minutes</option></select></label>
 </div>
+<section class="track" id="track" aria-label="Pass preview" hidden>
+<div class="path-head">
+<label for="path-choice">Choose a pass</label><select id="path-choice"></select>
+</div>
+<div class="readout">
+<div id="compass"></div>
+<div class="path-info">
+<p id="path-day"></p>
+<p id="path-time"></p><p id="timezone-label"></p>
+<p id="path-peak"></p>
+<p id="path-limit" hidden>Tentative · Recheck on the day.</p>
+</div>
+<div class="playback">
+<div class="controls">
+<button type="button" id="play">▶ Play path</button>
+<input type="range" id="seek" min="0" max="0" value="0" step="1" aria-label="Step through this predicted path">
+</div>
+<p id="sample-time"></p><p id="point"></p>
+<p id="distance"></p><p id="shift"></p><p id="receiver"></p>
+</div></div>
+<p class="path-hint">The rim is the horizon and the centre is overhead. North is true north. Drag the slider or play a fast preview.</p>
+</section>
 <div id="status" class="status" role="status" aria-live="polite">Loading orbital data…</div>
-<p id="timezone-label"></p><p id="match-count" tabindex="-1" role="status"></p>
-<p class="fine">A sighting needs a sunlit satellite and the Sun at least 6° below your horizon. Clouds, brightness and obstructions still matter.</p>
-<p class="fine" id="uncertainty" hidden>“Tentative” means the orbit has been projected a week or more ahead. Reload on the day to check for changes.</p>
+<p id="match-count" tabindex="-1" role="status"></p>
+<p id="mode-note" class="fine"></p>
+<div id="radio-links" hidden>
+<p id="iss-radio" hidden>ISS example · Direct crew voice can use 145.800 MHz when active. The repeater uses a different frequency. <a href="https://www.ariss.org/current-status-of-iss-stations.html" rel="noreferrer">Check ARISS status</a> · <a href="https://coolcode.ca/spectrum-explorer/?mhz=145.8#lookup" rel="noreferrer">Explore 145.800 MHz →</a></p>
+<a id="radio" rel="noreferrer" hidden>Hear a recording of this satellite</a>
+</div>
+<p class="fine" id="uncertainty" hidden>“Tentative” means a week or more from the orbit epoch. Recheck before observing.</p>
 <p class="fine"><span id="data-age">Orbital data from CelesTrak</span> · <a href="./elements.json">Orbit data used</a></p>
 <details class="exports">
 <summary>Save a calendar or CSV</summary>
@@ -59,13 +94,17 @@
 <button id="download-calendar" type="button" class="quiet" disabled>Full passes · ICS</button>
 <button id="download" type="button" class="quiet" disabled>Export CSV</button></div>
 </details>
+<p><a class="try-radio" href="?site=surrey&amp;norad=25544&amp;view=radio" rel="noreferrer">Try ISS radio over Surrey, BC →</a></p>
+<p class="outlook-link mobile-outlook"><a href="./canadian-iss-outlook/">48-hour ISS outlook for 13 capitals →</a></p>
 <div id="passes" class="passes"></div>
-<details class="panel methodology"><summary>How these predictions work</summary><p>SGP4 projects each orbit from a dated set of CelesTrak elements. A pass is the time the satellite clears your selected elevation. The sighting rows show when to start looking, how long to watch and the highest elevation during that window. Open a row for the full pass. Clear “Likely visible only” to include daylight and shadow passes and ignore the duration filter. A likely visible window requires sunlight on the satellite and the Sun at least 6° below your horizon. Clouds, nearby obstructions, equipment and satellite brightness can affect sighting.</p><p>Use the compass direction to face the right way. The angle above that direction is the height above the horizon. Straight overhead is 90°. The full pass starts and ends at your chosen elevation unless the forecast cuts it short. Illumination windows and peak elevations use 5-second samples. Real orbital error can be larger, especially after an orbit change or with old data.</p><p>The planner looks up to 14 days ahead and stops 16 days after the orbit epoch. It rejects elements ten days old or older. The one-week flag is a planning reminder. Even nearer times can change. NASA may use a different orbit, observer location or sighting criteria, so its list can differ.</p><p><a href="https://celestrak.org/NORAD/documentation/gp-data-formats.php">CelesTrak GP format</a> · <a href="https://celestrak.org/usage-policy.php">Retrieval policy</a> · <a href="https://www.nasa.gov/spot-the-station/">NASA Spot the Station</a> · <a href="./vendor/SATELLITE-LICENSE.md">Satellite.js licence</a></p></details>
+<details class="panel methodology"><summary>How these predictions work</summary><p>SGP4 projects each orbit from a dated set of CelesTrak elements. A pass is the time the satellite clears your selected elevation. The sighting rows show when to start looking, how long to watch and the highest elevation during that window. Open a row for the full pass. Choose “Radio · all passes” to include daylight and shadow passes of any duration. A likely visible window requires the satellite to be outside Earth’s full shadow and the Sun at least 6° below your horizon. Clouds, nearby obstructions, equipment and satellite brightness can affect sighting.</p><p>Use the compass direction to face the right way. The angle above that direction is the height above the horizon. Straight overhead is 90°. The full pass starts and ends at your chosen elevation unless the forecast cuts it short. Illumination windows and peak elevations use 5-second samples. Real orbital error can be larger, especially after an orbit change or with old data.</p><p>The planner looks up to 14 days ahead and stops 16 days after the orbit epoch. It rejects elements ten days old or older. The one-week flag is a planning reminder. Even nearer times can change. NASA may use a different orbit, observer location or sighting criteria, so its list can differ.</p><p>Replay steps through roughly five-second samples, much faster than real time. The compass shows the selected interval only. Distance is the straight line from the observer to the satellite. The Doppler example uses the line-of-sight speed divided by the speed of light. An approaching source shifts up in frequency and a receding source shifts down. The example assumes a steady transmitter. Actual reception depends on station activity, equipment, interference and terrain.</p>
+<p>Surrey, Vancouver, Victoria and Langley use <a href="https://news.gov.bc.ca/releases/2026AG0013-000209">UTC−7 year-round from March 8, 2026</a>. <a href="https://www.alberta.ca/albertas-new-time-system-abt">Edmonton</a> and <a href="https://www.gov.nt.ca/en/newsroom/northwest-territories-ends-seasonal-time-change">Yellowknife</a> stay on UTC−6. Additional city coordinates adapted from <a href="https://www.geonames.org/">GeoNames</a> under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</p>
+<p><a href="https://aa.usno.navy.mil/faq/sun_approx">US Naval Observatory solar model</a> · <a href="https://www.ariss.org/contact-the-iss.html">ARISS frequencies</a> · <a href="https://celestrak.org/NORAD/documentation/gp-data-formats.php">CelesTrak GP format</a> · <a href="https://celestrak.org/usage-policy.php">Retrieval policy</a> · <a href="https://www.nasa.gov/spot-the-station/">NASA Spot the Station</a> · <a href="./vendor/SATELLITE-LICENSE.md">Satellite.js licence</a></p></details>
 </section>
 </div>
 </main>
 <footer class="wrap foot"><p><a href="https://celestrak.org/NORAD/elements/">CelesTrak orbital elements ↗</a> · <a href="https://coolcode.ca/nightfinder/">Plan an astronomy session ↗</a></p> <a href="https://coolcode.ca/report/?tool=satpasses" referrerpolicy="no-referrer">Report an issue</a></footer>
 <noscript>Enable JavaScript to calculate satellite passes.</noscript>
-<script type="module" src="./app.mjs?v=15"></script>
+<script type="module" src="./app.mjs?v=16"></script>
 </body>
 </html>

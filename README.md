@@ -2,12 +2,12 @@
 
 A browser-only planner for ISS, Tiangong, Hubble, Terra, Aqua, Envisat and ACS3 passes. Select a Canadian preset or enter coordinates, then inspect pass directions, peak altitude above the horizon and likely visible windows. The default view shows the next 14 days of likely sightings lasting at least one minute. It gives the time to start looking, duration, highest visible elevation and directions at both ends. Expand a sighting to see the full path above your cutoff. Editing coordinates or altitude clears the previous results and exports until recalculation. The elevation chart and CSV use the chosen threshold. Calendar days are displayed in the preset time zone, in your browser time zone or in UTC. CSV timestamps are UTC. Observer coordinates stay on the device.
 
-The planner and capitals outlook apply [B.C.’s Pacific time change](https://news.gov.bc.ca/releases/2026AG0013-000209) to Vancouver, Victoria and Langley (UTC−7). [Edmonton](https://www.alberta.ca/albertas-new-time-system-abt) and [Yellowknife](https://www.gov.nt.ca/en/newsroom/northwest-territories-ends-seasonal-time-change) stay on UTC−6. These offsets apply from the final spring clock change on March 8, 2026, including on browsers with older time-zone data. Check the time-zone database on a device importing UTC calendar events.
+The planner and capitals outlook apply [B.C.’s Pacific time change](https://news.gov.bc.ca/releases/2026AG0013-000209) to Vancouver, Surrey, Victoria and Langley (UTC−7). [Edmonton](https://www.alberta.ca/albertas-new-time-system-abt) and [Yellowknife](https://www.gov.nt.ca/en/newsroom/northwest-territories-ends-seasonal-time-change) stay on UTC−6. These offsets apply from the final spring clock change on March 8, 2026, including on browsers with older time-zone data. Check the time-zone database on a device importing UTC calendar events.
 
 ## Build and test
 
 1. Run `python3 scripts/build.py` from the repository root. This produces `dist/` with a trimmed orbital snapshot and a pinned local copy of Satellite.js.
-2. Run `node --test tests/*.test.mjs` after building.
+2. Run `node --test tests/*.test.mjs` and `python3 -m unittest discover -s tests` after building. The publication job runs the Node tests. Run the parser and browser checks locally before pushing.
 3. Use `python3 -m http.server 8000 --directory dist` for a local HTTP preview.
 4. For the optional desktop and phone checks, install Python Playwright and Chromium, then run `python3 tests/browser_smoke.py`. Set `CHROMIUM_PATH` to use a local browser. The fixed Vancouver test uses the ISS record from the December 4, 2026 07:09 UTC CelesTrak capture, with an orbit epoch of December 3 at 21:48 UTC. The application always uses the deployed capture.
 
@@ -15,11 +15,19 @@ Push to main to run the build, tests and Pages publication. The existing four-ho
 
 Use `--elements /path/to/visual.json` to build from a previously downloaded CelesTrak visual-group response. The output records retrieval time (file modification time for a supplied file) and the separate orbit epoch for each object.
 
+## Try an ISS pass over Surrey
+
+[Open the Surrey radio example](https://coolcode.ca/satpasses/?site=surrey&norad=25544&view=radio). The city point is [GeoNames 6159906](https://www.geonames.org/6159906/surrey.html) at 49.19000° N, 122.84889° W. Add a preset to `web/places.mjs` with its unique ID, display label, decimal latitude and longitude and IANA time zone. The optional region is reserved for capitals in the outlook.
+
+The compass has north at the top and east to the right, with overhead at the centre. Pick a pass and press **Play path** or move the slider to step through the orbit samples. The preview covers only the qualifying interval in sighting mode. Radio mode includes daylight and shadow, showing the full predicted path above your cutoff within the selected time period. The time slider includes the UTC instant to help compare observations. The 145.800 MHz example uses the [ARISS direct crew voice downlink](https://www.ariss.org/contact-the-iss.html). Check [station status](https://www.ariss.org/current-status-of-iss-stations.html) before listening. The example frequency on another satellite is hypothetical. Reception requires an active transmitter and suitable local conditions.
+
+The first-order Doppler estimate is −f × range rate / c. The planner rotates the SGP4 position and inertial velocity into Earth-fixed axes and uses Satellite.js to account for the observer’s rotation. The example assumes a steady source. It omits hardware offsets, other frequency corrections and atmospheric effects. The test checks sign and magnitude against an independent estimate from changes in range. The Spectrum Explorer link passes the public example frequency only.
+
 ## Canadian observing windows
 
 The [dated 48-hour ISS outlook](https://coolcode.ca/satpasses/canadian-iss-outlook/) shows the first sunlit window lasting at least one minute for each of Canada's 13 provincial and territorial capitals. It is built from the same orbital snapshot and SGP4 calculation as the interactive planner. City links open the planner in local time. Additional presets use city-centre coordinates adapted from [GeoNames](https://www.geonames.org/) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 
-Choose **Any duration** to include short glimpses. Clear **Likely visible only** to show every geometric pass and suspend the duration filter. Turn it back on to restore the selected minimum. In the sighting view, the first qualifying interval supplies the summary. Open the pass to see any additional intervals and the full path.
+Choose **Any duration** to include short glimpses. Choose **Radio · all passes** to show every geometric pass and suspend the duration filter. Selecting **Sightings** restores the minimum duration. In the sighting view, the first qualifying interval supplies the summary. Open the pass to see any additional intervals and the full path.
 
 Under **Save a calendar or CSV**, observing events use each qualifying interval, while full events include the whole displayed pass above the threshold. Times are UTC. Each CSV row retains the original geometric fields and adds separate watching times, duration, visible peak and directions. Multiple intervals in one row use the same order, separated by a vertical bar. Both exports contain the observer coordinates. Review them before sharing.
 
@@ -27,13 +35,13 @@ Choose 1, 3, 5, 7, 10 or 14 days ahead. Forecasts stop 16 days after the orbit e
 
 ## Data and method
 
-CelesTrak [GP OMM data](https://celestrak.org/NORAD/documentation/gp-data-formats.php) is downloaded during builds from the Visual group. The build reuses data <2 hours old and keeps an older validated local cache if CelesTrak is temporarily unavailable. Follow the [CelesTrak usage policy](https://celestrak.org/usage-policy.php) when scheduling builds. Object labels and selection are supplied by CoolCode. The site includes [Satellite.js](https://github.com/shashwatak/satellite-js) under MIT.
+CelesTrak [GP OMM data](https://celestrak.org/NORAD/documentation/gp-data-formats.php) is downloaded during builds from the Visual group. The build reuses data <2 hours old and keeps an older validated local cache if CelesTrak is temporarily unavailable. Follow the [CelesTrak usage policy](https://celestrak.org/usage-policy.php) when scheduling builds. Object labels and selection are supplied by CoolCode. The importer checks selected NORAD IDs for duplicates, validates the reference frame, epoch and element ranges, and preserves the retrieval date of a retained capture. An online build rejects a stale ISS epoch beyond the calculator’s accepted range. The site includes [Satellite.js](https://github.com/shashwatak/satellite-js) under MIT.
 
-The calculator projects the orbit with SGP4 and evaluates look angles from the selected location. A geometric pass clears the chosen elevation. A likely visible sample requires sunlight on the satellite and the Sun at least six degrees below the observer’s horizon. The illumination model uses the Earth’s approximate umbra and skips penumbra and atmospheric effects. Weather, obstructions and object brightness may prevent sighting. Read the dated orbit epoch as well as the snapshot retrieval date, especially after maneuvers.
+The calculator projects the orbit with SGP4 and evaluates look angles from the selected location. A geometric pass clears the chosen elevation. A likely visible sample requires sunlight on the satellite and the Sun at least six degrees below the observer’s horizon. The [US Naval Observatory solar equations](https://aa.usno.navy.mil/faq/sun_approx) supply the Sun vector independently of the orbital library. Satellite.js 6.0.1’s solar routine mixes degrees and radians in its mean anomaly. Regression checks include a shadow exit verified with Skyfield and JPL DE421. The illumination model treats a satellite outside Earth’s approximate umbra as sunlit. It does not model partial shading or refraction. Weather, obstructions and object brightness may prevent sighting. Read the dated orbit epoch as well as the snapshot retrieval date, especially after maneuvers.
 
 
 <!-- coolcode:guide -->
-Plan up to 14 days ahead. The planner starts with sunlit sightings lasting at least one minute in a dark enough sky. Change the duration or show all passes, then export a CSV or calendar. Recheck longer forecasts before observing.
+Choose Surrey, BC and the ISS, then select Radio · all passes. Play the path to see when the station approaches and how a 145.800 MHz signal would shift. Reception depends on station activity. Choose Sightings for sunlit windows in a dark enough sky. Recheck forecasts before observing.
 <!-- /coolcode:guide -->
 
 <!-- schedule-reliability -->

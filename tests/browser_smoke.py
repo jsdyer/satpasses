@@ -55,6 +55,7 @@ def check(browser, base, width):
     visible = page.locator("#visible-only")
     duration = page.locator("#duration")
     exports = ("#download", "#visible-calendar", "#download-calendar")
+    page.locator("#advanced").evaluate("details => details.open = true")
     expect(page.locator("#window")).to_have_value("14")
     expect(visible).to_be_checked()
     expect(duration).to_have_value("60")
@@ -92,7 +93,7 @@ def check(browser, base, width):
     duration.select_option("0")
     expect(cards).to_have_count(10)
     duration.select_option("60")
-    visible.uncheck()
+    page.locator("#radio-mode").check()
     expect(cards).to_have_count(68)
     assert len(event_starts(download(page, "#download-calendar"))) == 68
     visible.check()
@@ -132,6 +133,65 @@ def check(browser, base, width):
     page.close()
 
 
+def check_radio(browser, base, width):
+    page = browser.new_page(viewport={"width": width, "height": 840}, timezone_id="America/Halifax")
+    errors, urls = [], []
+    page.on("pageerror",lambda error: errors.append(str(error)))
+    page.on("request",lambda req: urls.append(req.url))
+    page.route("**/elements.json*",lambda route:route.fulfill(json=SNAPSHOT))
+    page.route("**/assets/tool-metrics.js*",lambda route:route.fulfill(status=204))
+    page.clock.set_fixed_time(NOW)
+    site = base + "/?site=surrey&norad=25544&view=radio"
+    page.goto(site)
+    expect(page.locator("#track")).to_be_visible()
+    expect(page.locator("#radio-mode")).to_be_checked()
+    expect(page.locator("#place")).to_have_value("surrey")
+    expect(page.locator("#timezone-label")).to_contain_text("Surrey, BC · UTC−7")
+    expect(page.locator("#radio")).to_have_attribute("href","https://coolcode.ca/orbitalcensus/?norad=25544#radio")
+    expect(page.locator("#iss-radio a").last).to_have_attribute("href","https://coolcode.ca/spectrum-explorer/?mhz=145.8#lookup")
+    assert page.locator("#path-choice option").count()==page.locator("details.pass").count()
+    assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
+    expect(page.locator("#point")).to_contain_text("10° up")
+    expect(page.locator("#shift")).to_contain_text("Doppler +")
+    expect(page.locator("#sample-time")).to_contain_text("UTC")
+    page.click("#play")
+    expect(page.locator("#seek")).not_to_have_value("0")
+    page.click("#play")
+    page.press("#seek","End")
+    expect(page.locator("#shift")).to_contain_text("Doppler −")
+    expect(page.locator("#distance")).to_contain_text("receding")
+    page.select_option("#path-choice",index=2)
+    expect(page.locator("#seek")).to_have_value("0")
+    page.locator("details.pass summary").nth(1).click()
+    page.locator("details.pass").nth(1).locator("button").click()
+    expect(page.locator("#path-choice")).to_have_value("1")
+    page.check("#visible-only")
+    expect(page.locator("#shift")).to_be_hidden()
+    expect(page.locator("#iss-radio")).to_be_hidden()
+    page.select_option("#place","custom")
+    page.fill("#lat","49.111234")
+    expect(page.locator("#track")).to_be_hidden()
+    page.click("#calculate")
+    expect(page.locator("#track")).to_be_visible()
+    expect(page.locator("#timezone-label")).to_contain_text("Device time")
+    assert all('49.111234' not in link for link in page.locator('a').evaluate_all('(links)=>links.map(a=>a.href)'))
+    assert all('49.111234' not in url for url in urls)
+    page.goto(base+'/?site=missing&norad=25544')
+    expect(page.locator('#status')).to_contain_text('city is unavailable')
+    expect(page.locator('#track')).to_be_hidden()
+    page.goto(base+'/?site=surrey&norad=12345')
+    expect(page.locator('#norad-notice')).to_be_visible()
+    expect(page.locator('#track')).to_be_hidden()
+    page.select_option("#satellite","0")
+    expect(page.locator("#track")).to_be_visible()
+    page.route("**/elements.json*",lambda route:route.fulfill(json=dict(SNAPSHOT,objects=SNAPSHOT["objects"]*2)))
+    page.goto(site)
+    expect(page.locator("#status")).to_contain_text('unavailable')
+    expect(page.locator("#calculate")).to_be_disabled()
+    assert not errors,errors
+    page.close()
+
+
 if __name__ == "__main__":
     handler = partial(QuietHandler, directory=str(ROOT / "dist"))
     with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright() as playwright:
@@ -140,6 +200,7 @@ if __name__ == "__main__":
         try:
             for width in (1280, 320):
                 check(browser, f"http://127.0.0.1:{server.server_port}", width)
+                check_radio(browser, f"http://127.0.0.1:{server.server_port}", width)
                 print(f"Satellite Pass checks passed at {width}px.")
         finally:
             browser.close()

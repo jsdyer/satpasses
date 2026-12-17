@@ -11,6 +11,7 @@ from tarfile import open as tar_open
 from urllib.request import Request, urlopen
 import json
 import math
+import re
 import subprocess
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -46,17 +47,43 @@ def cache_file(path, data):
 
 
 def snapshot(rows, retrieved):
-    by_id = {int(item["NORAD_CAT_ID"]): item for item in rows}
+    if not isinstance(rows, list):
+        raise ValueError("Expected a CelesTrak GP array")
+    by_id = {}
+    for row in rows:
+        if not isinstance(row, dict) or not re.fullmatch(r"[0-9]+", str(row.get("NORAD_CAT_ID"))):
+            raise ValueError("Invalid NORAD catalogue number")
+        number = int(row["NORAD_CAT_ID"])
+        if number not in OBJECTS:
+            continue
+        if number in by_id:
+            raise ValueError(f"Duplicate orbital record for {number}")
+        by_id[number] = row
     entries = []
     for number, (name, description) in OBJECTS.items():
         if number not in by_id:
             continue
         row = by_id[number]
-        epoch = datetime.fromisoformat(row["EPOCH"].removesuffix("Z")).replace(tzinfo=timezone.utc)
+        # These fields may be omitted by CelesTrak when using GP defaults.
+        for field, default in (("TIME_SYSTEM", "UTC"), ("REF_FRAME", "TEME"),
+                               ("MEAN_ELEMENT_THEORY", "SGP4"), ("CENTER_NAME", "EARTH")):
+            if row.get(field, default) != default:
+                raise ValueError(f"Unsupported {field} for {number}")
+        if not isinstance(row.get("EPOCH"), str) or "T" not in row["EPOCH"]:
+            raise ValueError(f"Invalid orbital epoch for {number}")
+        epoch = datetime.fromisoformat(row["EPOCH"].removesuffix("Z"))
+        if epoch.tzinfo is not None and epoch.utcoffset().total_seconds() != 0:
+            raise ValueError(f"Expected UTC epoch for {number}")
+        epoch = epoch.replace(tzinfo=timezone.utc)
+        if any(isinstance(row[key], bool) for key in NUMERIC):
+            raise ValueError(f"Non-numeric orbital elements for {number}")
         fields = {key: float(row[key]) for key in NUMERIC}
         if not all(math.isfinite(v) for v in fields.values()):
             raise ValueError(f"Invalid orbital elements for {number}")
-        if not (0 < fields["MEAN_MOTION"] < 20 and 0 <= fields["ECCENTRICITY"] < 1):
+        if not (0 < fields["MEAN_MOTION"] < 20 and 0 <= fields["ECCENTRICITY"] < 1
+                and 0 <= fields["INCLINATION"] <= 180
+                and all(0 <= fields[key] <= 360 for key in
+                        ("RA_OF_ASC_NODE", "ARG_OF_PERICENTER", "MEAN_ANOMALY"))):
             raise ValueError(f"Unexpected orbital values for {number}")
         entries.append({"name": name, "description": description, "omm": {
             "NORAD_CAT_ID": number,
@@ -121,6 +148,10 @@ def main():
     cache = ROOT / ".cache"
     cache.mkdir(exist_ok=True)
     data = get_snapshot(cache, args.elements)
+    iss = next(item for item in data["objects"] if item["omm"]["NORAD_CAT_ID"] == 25544)
+    epoch = datetime.fromisoformat(iss['omm']['EPOCH'].replace('Z', '+00:00'))
+    if not args.elements and not -86400 <= (datetime.now(timezone.utc) - epoch).total_seconds() < 864000:
+        raise ValueError("ISS epoch outside the planner's accepted age range")
     dist = ROOT / "dist"
     rmtree(dist, ignore_errors=True)
     copytree(ROOT / "web", dist)

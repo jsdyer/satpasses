@@ -1,6 +1,7 @@
 // Additional city-centre coordinates adapted from GeoNames (CC BY 4.0).
 export const places = [
   ['vancouver','Vancouver, BC',49.2827,-123.1207,'America/Vancouver'],
+  ['surrey','Surrey, BC',49.19000,-122.84889,'America/Vancouver'],
   ['langley','Langley, BC',49.1044,-122.6607,'America/Vancouver'],
   ['sydney','Sydney, NS',46.1368,-60.1942,'America/Halifax'],
   ['victoria','Victoria, BC',48.4284,-123.3656,'America/Vancouver','British Columbia'],
