@@ -6,7 +6,7 @@
 <meta name="description" content="Find ISS and satellite passes up to 14 days ahead. Play the path on a compass, explore radio Doppler shift and save local observing windows to your calendar.">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'self'">
 <title>ISS and Satellite Pass Calculator · CoolCode</title>
-<link rel="icon" type="image/svg+xml" href="./mark.svg"><link rel="stylesheet" href="./style.css?v=16">
+<link rel="icon" type="image/svg+xml" href="./mark.svg"><link rel="stylesheet" href="./style.css?v=17">
 <script defer src="/assets/tool-metrics.js" referrerpolicy="no-referrer"></script>
 <link rel="canonical" href="https://coolcode.ca/satpasses/">
 </head>
@@ -59,6 +59,7 @@
 <section class="track" id="track" aria-label="Pass preview" hidden>
 <div class="path-head">
 <label for="path-choice">Choose a pass</label><select id="path-choice"></select>
+<button type="button" id="highest" hidden>Highest in 48 h</button>
 </div>
 <div class="readout">
 <div id="compass"></div>
@@ -74,15 +75,33 @@
 <input type="range" id="seek" min="0" max="0" value="0" step="1" aria-label="Step through this predicted path">
 </div>
 <p id="sample-time"></p><p id="point"></p>
-<p id="distance"></p><p id="shift"></p><p id="receiver"></p>
+<p id="distance"></p>
 </div></div>
+<section id="doppler" aria-labelledby="doppler-heading" hidden>
+<h3 id="doppler-heading"></h3>
+<div class="bands">
+<div class="vhf"><strong>145.800 MHz</strong> <span id="shift"></span><p id="receiver"></p></div>
+<div class="uhf"><strong>437.800 MHz</strong> <span id="shift-uhf"></span><p id="receiver-uhf"></p></div>
+</div>
+<div class="doppler-plot">
+<div class="scale" aria-hidden="true"><span>+12</span><span>0</span><span>−12</span></div>
+<div id="curve"></div>
+</div>
+<div class="times" aria-hidden="true"><span id="time-start"></span><span id="time-end"></span></div>
+<div class="jump" role="group" aria-label="Jump to a sample">
+<button type="button" id="jump-start">Start</button>
+<button type="button" id="jump-near" title="Sample with the shortest distance to the satellite">Closest</button>
+<button type="button" id="jump-end">End</button>
+<button type="button" id="samples-csv">Doppler CSV ↓</button>
+</div>
+</section>
 <p class="path-hint">The rim is the horizon and the centre is overhead. North is true north. Drag the slider or play a fast preview.</p>
 </section>
 <div id="status" class="status" role="status" aria-live="polite">Loading orbital data…</div>
 <p id="match-count" tabindex="-1" role="status"></p>
 <p id="mode-note" class="fine"></p>
 <div id="radio-links" hidden>
-<p id="iss-radio" hidden>ISS example · Direct crew voice can use 145.800 MHz when active. The repeater uses a different frequency. <a href="https://www.ariss.org/current-status-of-iss-stations.html" rel="noreferrer">Check ARISS status</a> · <a href="https://coolcode.ca/spectrum-explorer/?mhz=145.8#lookup" rel="noreferrer">Explore 145.800 MHz →</a></p>
+<p id="iss-radio" hidden>ISS downlink examples · 145.800 MHz for direct crew voice and 437.800 MHz for the cross-band repeater. Neither is guaranteed to be active. <a href="https://www.ariss.org/current-status-of-iss-stations.html" rel="noreferrer">Check ARISS status</a> · <a href="https://coolcode.ca/spectrum-explorer/?mhz=437.8#lookup" rel="noreferrer">Explore 437.800 MHz →</a> · <a href="https://coolcode.ca/spectrum-explorer/?mhz=145.8#lookup" rel="noreferrer">Explore 145.800 MHz →</a></p>
 <a id="radio" rel="noreferrer" hidden>Hear a recording of this satellite</a>
 </div>
 <p class="fine" id="uncertainty" hidden>“Tentative” means a week or more from the orbit epoch. Recheck before observing.</p>
@@ -94,10 +113,10 @@
 <button id="download-calendar" type="button" class="quiet" disabled>Full passes · ICS</button>
 <button id="download" type="button" class="quiet" disabled>Export CSV</button></div>
 </details>
-<p><a class="try-radio" href="?site=surrey&amp;norad=25544&amp;view=radio" rel="noreferrer">Try ISS radio over Surrey, BC →</a></p>
+<p><a class="try-radio" href="?site=surrey&amp;norad=25544&amp;view=radio&amp;pass=high" rel="noreferrer">Try ISS radio over Surrey, BC →</a></p>
 <p class="outlook-link mobile-outlook"><a href="./canadian-iss-outlook/">48-hour ISS outlook for 13 capitals →</a></p>
 <div id="passes" class="passes"></div>
-<details class="panel methodology"><summary>How these predictions work</summary><p>SGP4 projects each orbit from a dated set of CelesTrak elements. A pass is the time the satellite clears your selected elevation. The sighting rows show when to start looking, how long to watch and the highest elevation during that window. Open a row for the full pass. Choose “Radio · all passes” to include daylight and shadow passes of any duration. A likely visible window requires the satellite to be outside Earth’s full shadow and the Sun at least 6° below your horizon. Clouds, nearby obstructions, equipment and satellite brightness can affect sighting.</p><p>Use the compass direction to face the right way. The angle above that direction is the height above the horizon. Straight overhead is 90°. The full pass starts and ends at your chosen elevation unless the forecast cuts it short. Illumination windows and peak elevations use 5-second samples. Real orbital error can be larger, especially after an orbit change or with old data.</p><p>The planner looks up to 14 days ahead and stops 16 days after the orbit epoch. It rejects elements ten days old or older. The one-week flag is a planning reminder. Even nearer times can change. NASA may use a different orbit, observer location or sighting criteria, so its list can differ.</p><p>Replay steps through roughly five-second samples, much faster than real time. The compass shows the selected interval only. Distance is the straight line from the observer to the satellite. The Doppler example uses the line-of-sight speed divided by the speed of light. An approaching source shifts up in frequency and a receding source shifts down. The example assumes a steady transmitter. Actual reception depends on station activity, equipment, interference and terrain.</p>
+<details class="panel methodology"><summary>How these predictions work</summary><p>SGP4 projects each orbit from a dated set of CelesTrak elements. A pass is the time the satellite clears your selected elevation. The sighting rows show when to start looking, how long to watch and the highest elevation during that window. Open a row for the full pass. Choose “Radio · all passes” to include daylight and shadow passes of any duration. A likely visible window requires the satellite to be outside Earth’s full shadow and the Sun at least 6° below your horizon. Clouds, nearby obstructions, equipment and satellite brightness can affect sighting.</p><p>Use the compass direction to face the right way. The angle above that direction is the height above the horizon. Straight overhead is 90°. The full pass starts and ends at your chosen elevation unless the forecast cuts it short. The planner refines the highest point of each pass and checks illumination at intervals of up to five seconds. Real orbital error can be larger, especially after an orbit change or with old data.</p><p>The planner looks up to 14 days ahead and stops 16 days after the orbit epoch. It rejects elements ten days old or older. The one-week flag is a planning reminder. Even nearer times can change. NASA may use a different orbit, observer location or sighting criteria, so its list can differ.</p><p>Replay steps through roughly five-second samples, much faster than real time. The compass shows the selected interval only. Distance is the straight line from the observer to the satellite. The Doppler example uses the line-of-sight speed divided by the speed of light. An approaching source shifts up in frequency and a receding source shifts down. Both examples assume a steady transmitter. Predicted RX is the frequency you would receive. Closest jumps to the sample with the shortest distance, so the displayed shift can be slightly above or below zero. The Doppler CSV saves UTC samples for this pass without your coordinates. Highest picks the highest complete pass in the next 48 hours or within your shorter forecast. Actual reception depends on station activity, equipment, interference and terrain.</p>
 <p>Surrey, Vancouver, Victoria and Langley use <a href="https://news.gov.bc.ca/releases/2026AG0013-000209">UTC−7 year-round from March 8, 2026</a>. <a href="https://www.alberta.ca/albertas-new-time-system-abt">Edmonton</a> and <a href="https://www.gov.nt.ca/en/newsroom/northwest-territories-ends-seasonal-time-change">Yellowknife</a> stay on UTC−6. Additional city coordinates adapted from <a href="https://www.geonames.org/">GeoNames</a> under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</p>
 <p><a href="https://aa.usno.navy.mil/faq/sun_approx">US Naval Observatory solar model</a> · <a href="https://www.ariss.org/contact-the-iss.html">ARISS frequencies</a> · <a href="https://celestrak.org/NORAD/documentation/gp-data-formats.php">CelesTrak GP format</a> · <a href="https://celestrak.org/usage-policy.php">Retrieval policy</a> · <a href="https://www.nasa.gov/spot-the-station/">NASA Spot the Station</a> · <a href="./vendor/SATELLITE-LICENSE.md">Satellite.js licence</a></p></details>
 </section>
@@ -105,6 +124,6 @@
 </main>
 <footer class="wrap foot"><p><a href="https://celestrak.org/NORAD/elements/">CelesTrak orbital elements ↗</a> · <a href="https://coolcode.ca/nightfinder/">Plan an astronomy session ↗</a></p> <a href="https://coolcode.ca/report/?tool=satpasses" referrerpolicy="no-referrer">Report an issue</a></footer>
 <noscript>Enable JavaScript to calculate satellite passes.</noscript>
-<script type="module" src="./app.mjs?v=16"></script>
+<script type="module" src="./app.mjs?v=17"></script>
 </body>
 </html>

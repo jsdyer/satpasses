@@ -10,6 +10,35 @@ export function dopplerShift(sample, megahertz) {
   return sample.doppler * megahertz * 1000; // kHz
 }
 
+// Pick a pass with both crossings in the forecast. Keep the earlier pass on a tie.
+export function highestPass(passes, start) {
+  const limit=start+48*3600000;
+  return passes.reduce((best,pass,i)=>{
+    if (pass.clippedStart || pass.clippedEnd || pass.start<start || pass.end>limit) return best;
+    return best<0 || pass.peak.elevation>passes[best].peak.elevation ? i : best;
+  },-1);
+}
+
+const vhf=145.8, uhf=437.8;
+function signed(khz) {
+  const value=Math.abs(khz).toFixed(2);
+  return (value==='0.00' ? '' : khz>0 ? '+' : '−')+value+' kHz';
+}
+
+export function samplesCSV(points, {NORAD_CAT_ID, EPOCH}) {
+  const header='norad_id,epoch_utc,sample_utc,azimuth_deg,elevation_deg,range_km,'+
+    'shift_145800_khz,receive_145800_mhz,shift_437800_khz,receive_437800_mhz';
+  const rows=points.map(point=>[
+    NORAD_CAT_ID, EPOCH, new Date(point.time).toISOString(),
+    (Math.round(point.azimuth*100)%36000/100).toFixed(2),point.elevation.toFixed(2),point.range.toFixed(2),
+    ...[vhf,uhf].flatMap(freq=>{
+      const shift=dopplerShift(point,freq);
+      return [shift.toFixed(3),(freq+shift/1000).toFixed(6)];
+    })
+  ].join(','));
+  return [header,...rows,''].join('\r\n');
+}
+
 function shape(name, attributes, text) {
   const node = document.createElementNS('http://www.w3.org/2000/svg', name);
   for (const [key, value] of Object.entries(attributes)) node.setAttribute(key, value);
@@ -52,9 +81,33 @@ function drawPath(container, samples, description) {
   };
 }
 
+function drawDoppler(container, points) {
+  const first=points[0], last=points.at(-1);
+  const x=p=>1000*(p.time-first.time)/Math.max(1,last.time-first.time);
+  const chart=shape('svg',{viewBox:'0 0 1000 120',preserveAspectRatio:'none',role:'img'});
+  const summaries=[];
+  for (const y of [0,30,60,90,120]) {
+    chart.append(shape('line',{x1:0,x2:1000,y1:y,y2:y,class:y===60?'baseline':'grid'}));
+  }
+  for (const [mhz,band] of [[vhf,'vhf'],[uhf,'uhf']]) {
+    const path=points.map(p=>[x(p),60-5*dopplerShift(p,mhz)]);
+    chart.append(shape('polyline',{points:path.join(' '),class:band}));
+    summaries.push(mhz+' MHz from '+signed(dopplerShift(first,mhz))+' to '+signed(dopplerShift(last,mhz)));
+  }
+  chart.setAttribute('aria-label','Predicted Doppler shift over this pass. '+summaries.join('. '));
+  const cursor=shape('line',{y1:-4,y2:124,class:'sample-line'});
+  chart.append(cursor);
+  container.replaceChildren(chart);
+  return point=>{
+    const at=x(point);
+    cursor.setAttribute('x1',at);
+    cursor.setAttribute('x2',at);
+  };
+}
+
 // Only the selected pass has a replay. Each position comes directly from
 // an orbit sample. The clock and radio example use that same instant.
-export function createPreview({el, clock, date, short, through, sky, direction, degrees, duration, tentative}) {
+export function createPreview({el, clock, date, short, through, sky, direction, degrees, duration, tentative, preferHigh}) {
   const menu=el('path-choice'), seek=el('seek'), play=el('play');
   let tracks=[], timer, config, radioMode, paint;
   function pause() {
@@ -67,6 +120,7 @@ export function createPreview({el, clock, date, short, through, sky, direction, 
     pause();
     menu.replaceChildren();
     el('track').hidden=true;
+    el('samples-csv').onclick=null;
     paint=null;
     tracks=[];
   }
@@ -77,13 +131,39 @@ export function createPreview({el, clock, date, short, through, sky, direction, 
     const course=direction(first.azimuth)+' → '+direction(last.azimuth);
     const peak=degrees(span.peak.elevation);
     const move=drawPath(el('compass'),points,'Predicted compass path '+course+', reaching '+peak+' above the horizon.');
-    el('path-day').textContent=date(first.time)+(pass.clippedStart ? ' · pass underway' : '');
+    const iss=config.target.omm.NORAD_CAT_ID===25544;
+    el('path-day').textContent=(iss?'ISS':config.target.name)+' · '+date(first.time)+
+      (pass.clippedStart ? ' · pass underway' : pass.clippedEnd ? ' · ends beyond forecast' : '');
     el('path-time').textContent=clock(first.time)+' – '+through(first.time,last.time);
     el('path-peak').textContent=course+' · '+duration(span)+' · peak '+peak;
     el('path-limit').hidden=!tentative(config.target.omm.EPOCH,span.end);
     seek.max=String(points.length-1);
     seek.value='0';
     pause();
+    el('doppler').hidden=!radioMode;
+    let moveCursor;
+    if (radioMode) {
+      el('doppler-heading').textContent=(iss ? 'ISS examples' : 'Hypothetical signals')+' · Doppler shift (kHz)';
+      moveCursor=drawDoppler(el('curve'),points);
+      el('time-start').textContent=clock(first.time);
+      el('time-end').textContent=through(first.time,last.time);
+      const nearest=points.reduce((best,p,i)=>p.range<points[best].range ? i : best,0);
+      for (const [id,index] of [['start',0],['near',nearest],['end',points.length-1]]) {
+        el('jump-'+id).onclick=()=>{
+          seek.value=String(index);
+          pause();
+          paint();
+        };
+      }
+      el('samples-csv').onclick=()=>{
+        const csv=samplesCSV(points,config.target.omm);
+        const href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));
+        const stamp=new Date(first.time).toISOString().slice(0,19).replaceAll(':','');
+        const download='doppler-'+config.target.omm.NORAD_CAT_ID+'-'+stamp+'Z.csv';
+        Object.assign(document.createElement('a'),{href,download}).click();
+        setTimeout(()=>URL.revokeObjectURL(href),5000);
+      };
+    }
     paint=()=>{
       const i=Number(seek.value);
       move(i);
@@ -95,20 +175,21 @@ export function createPreview({el, clock, date, short, through, sky, direction, 
       el('point').textContent='Face '+sky(point)+' · '+degrees(point.elevation)+' up';
       el('distance').textContent=Math.round(point.range).toLocaleString('en-CA')+' km away · '+
         (point.doppler>0 ? 'approaching' : point.doppler<0 ? 'receding' : 'steady range');
-      const shift=el('shift');
-      shift.hidden=!radioMode;
-      const khz=dopplerShift(point,145.8);
-      shift.textContent='Doppler '+(khz>=0?'+':'−')+Math.abs(khz).toFixed(2)+' kHz at 145.800 MHz';
-      const receiver=el('receiver');
-      receiver.hidden=!radioMode;
-      receiver.textContent=(config.target.omm.NORAD_CAT_ID===25544
-        ? 'Example receive frequency · ' : 'Hypothetical signal · ')+(145.8+khz/1000).toFixed(5)+' MHz';
-      seek.setAttribute('aria-valuetext',[local,el('point').textContent,el('distance').textContent,
-        radioMode ? shift.textContent : ''].filter(Boolean).join(', '));
+      const summary=[local,el('point').textContent,el('distance').textContent];
+      if (radioMode) {
+        moveCursor(point);
+        for (const [mhz,suffix] of [[vhf,''],[uhf,'-uhf']]) {
+          const khz=dopplerShift(point,mhz);
+          el('shift'+suffix).textContent='Doppler '+signed(khz);
+          el('receiver'+suffix).textContent='Predicted RX '+(mhz+khz/1000).toFixed(5)+'\u00a0MHz';
+          summary.push(mhz+' MHz shifted by '+signed(khz));
+        }
+      }
+      seek.setAttribute('aria-valuetext',summary.join(', '));
     };
     paint();
   }
-  menu.onchange=show;
+  menu.onchange=()=>{preferHigh=false; show();};
   play.onclick=()=>{
     if (timer) return pause();
     if (!paint) return;
@@ -134,12 +215,23 @@ export function createPreview({el, clock, date, short, through, sky, direction, 
       tracks=view.flatMap(pass=>(visible ? windows(pass) : [pass]).map(span=>({pass,span})));
       menu.replaceChildren(...tracks.map(({span},i)=>new Option(
         (i===0?'Next · ':'')+short(span.start)+' · '+clock(span.start)+' · '+degrees(span.peak.elevation), i)));
+      const best=radioMode ? highestPass(view,config.start) : -1;
+      const highest=el('highest');
+      highest.hidden=best<0;
+      if (best>=0) {
+        const hours=Math.min(48,Math.round((config.end-config.start)/3600000));
+        highest.textContent='Highest in '+hours+' h';
+        highest.title='Select the highest complete pass in the next '+hours+' hours';
+        highest.onclick=()=>{preferHigh=true; menu.selectedIndex=best; show();};
+        if (preferHigh) menu.selectedIndex=best;
+      }
       el('track').hidden=false;
       show();
     },
     select(pass) {
       const i=tracks.findIndex(item=>item.pass===pass);
       if (i<0) return;
+      preferHigh=false;
       menu.selectedIndex=i;
       show();
       menu.focus({preventScroll:true});

@@ -9,7 +9,13 @@
     "astronomy",
     "orbit",
     "celestrak",
-    "nasa"
+    "nasa",
+    "amateur radio",
+    "Doppler shift",
+    "Surrey",
+    "ARISS",
+    "145.800 MHz",
+    "437.800 MHz"
   ],
   "icon": "satellite",
   "url": "/satpasses/",

@@ -67,21 +67,45 @@ function sampler(omm, observer) {
 }
 
 function crossing(at, lower, upper, cutoff, rising) {
-  while (upper - lower > 1000) {
-    const midpoint = (lower + upper) / 2;
+  while (upper - lower > 10) {
+    const midpoint = Math.floor((lower + upper) / 2);
     const above = (at(midpoint)?.elevation ?? -90) >= cutoff;
     if (above === rising) upper = midpoint;
     else lower = midpoint;
   }
-  return Math.round((lower + upper) / 2);
+  // Keep both endpoints inside the pass, even for a very short grazing arc.
+  return rising ? upper : lower;
+}
+
+// A single low-orbit pass has one local elevation maximum. Retain endpoints
+// as candidates too, because the forecast can clip either side of the peak.
+function highest(at, lower, upper) {
+  while (upper - lower > 20) {
+    const third = Math.floor((upper - lower) / 3);
+    const left = at(lower + third);
+    const right = at(upper - third);
+    if (!left || !right) return null;
+    if (left.elevation < right.elevation) lower = left.time;
+    else upper = right.time;
+  }
+  return [lower, Math.round((lower + upper) / 2), upper].map(time => at(time))
+    .reduce((best, point) => point && (!best || point.elevation > best.elevation) ? point : best, null);
 }
 
 function passDetails(at, start, end, threshold, clippedStart, clippedEnd) {
+  if (end <= start) return null;
+  const summit = highest(at, start, end);
+  if (!summit) return null;
+  // Anchor the replay at culmination so that narrow, nearly overhead passes
+  // display the true high point while keeping samples at most 5 seconds apart.
   const samples = [];
-  const subdivisions = Math.max(1, Math.ceil((end - start) / 5000));
-  for (let i = 0; i <= subdivisions; i++) {
-    const point = at(Math.round(start + (end - start) * i / subdivisions), true);
-    if (point) samples.push(point);
+  for (const [a, b] of [[start, summit.time], [summit.time, end]]) {
+    const subdivisions = Math.ceil((b - a) / 5000);
+    if (!subdivisions) continue;
+    for (let i = samples.length ? 1 : 0; i <= subdivisions; i++) {
+      const point = at(Math.round(a + (b - a) * i / subdivisions), true);
+      if (point) samples.push(point);
+    }
   }
   if (!samples.length) return null;
   const peak = samples.reduce((best, point) => point.elevation > best.elevation ? point : best);
@@ -106,6 +130,7 @@ function passDetails(at, start, end, threshold, clippedStart, clippedEnd) {
 export function predict(omm, observer, start, end, threshold) {
   const at = sampler(omm, observer);
   const passes = [];
+  let before = null;
   let previous = at(start);
   let opened = previous?.elevation >= threshold ? start : null;
   const startsInProgress = opened !== null;
@@ -119,7 +144,7 @@ export function predict(omm, observer, start, end, threshold) {
     const next = at(Math.min(time, end));
     if (!next) {
       opened = null;
-      previous = null;
+      before = previous = null;
       continue;
     }
     const above = next.elevation >= threshold;
@@ -127,7 +152,21 @@ export function predict(omm, observer, start, end, threshold) {
       opened = previous ? crossing(at, previous.time, next.time, threshold, true) : next.time;
     } else if (!above && opened !== null && previous) {
       finish(crossing(at, previous.time, next.time, threshold, false), false);
+    } else if (!above && previous) {
+      // A pass shorter than the 20 s scan step can fit between two samples.
+      // Refine each below-cutoff local maximum, including forecast edges.
+      const crest = (!before || before.elevation < previous.elevation) && previous.elevation >= next.elevation;
+      const risingAtEnd = next.time === end && next.elevation > previous.elevation;
+      if (crest || risingAtEnd) {
+        const lower = crest && before ? before.time : previous.time;
+        const high = highest(at, lower, next.time);
+        if (high && high.elevation > threshold) {
+          opened = crossing(at, lower, high.time, threshold, true);
+          finish(crossing(at, high.time, next.time, threshold, false), false);
+        }
+      }
     }
+    before = previous;
     previous = next;
   }
   if (opened !== null && opened < end) finish(end, true);

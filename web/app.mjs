@@ -1,11 +1,12 @@
-import { direction, observerAt, predict, visibleWindows, windowDuration, forecastEnd, tentative, observingEvents } from './orbits.mjs?v=16';
-import { createPreview } from './track.mjs?v=16';
+import { direction, observerAt, predict, visibleWindows, windowDuration, forecastEnd, tentative, observingEvents } from './orbits.mjs?v=17';
+import { createPreview } from './track.mjs?v=17';
 import { localFormatter, zoneLabel } from './time.mjs';
 import { places } from './places.mjs?v=16';
 import {passCalendar} from './calendar.mjs';
 
 const el = id => document.getElementById(id);
 const presets = new Map(places.map(p => [p.id, p]));
+const params = new URLSearchParams(location.search);
 const hours = 60 * 60 * 1000;
 const degrees = number => Math.round(number) + '°';
 const svgNS = 'http://www.w3.org/2000/svg';
@@ -30,7 +31,7 @@ function clock(time) {
   return timeFormat(time);
 }
 function sky(point) {
-  return direction(point.azimuth) + ' ' + degrees(point.azimuth);
+  return direction(point.azimuth) + ' ' + degrees(Math.round(point.azimuth)%360);
 }
 function minimum() {
   return el('visible-only').checked ? Number(el('duration').value) : 0;
@@ -46,7 +47,7 @@ function through(start, end) {
   return (dateFormat(start) === dateFormat(end) ? '' : dateFormat(end) + ' ') + clock(end);
 }
 const preview = createPreview({el, clock, date: time=>dateFormat(time), short: time=>shortDate(time), through, sky,
-  direction, degrees, duration:windowDuration, tentative});
+  direction, degrees, duration:windowDuration, tentative, preferHigh:params.get('pass')==='high'});
 function svg(tag, attributes) {
   const node = document.createElementNS(svgNS, tag);
   for (const [name, value] of Object.entries(attributes)) node.setAttribute(name, value);
@@ -145,7 +146,7 @@ function renderPasses() {
   el('duration-wrap').hidden = !visibleOnly;
   el('mode-note').textContent = visibleOnly
     ? 'These times cover the sunlit stretch in a dark enough sky. Clouds, obstructions and brightness still matter.'
-    : 'Radio includes daylight and shadow. Doppler shifts a steady signal higher as the satellite approaches and lower as it moves away. This example cannot tell whether a transmitter is on.';
+    : 'Both curves use the same orbit. Watch the shifts fall from positive to negative as the satellite passes. At 437.800 MHz the shift is about three times as large as at 145.800 MHz. These are predictions for steady signals. They cannot tell whether a transmitter is on.';
   el('result-title').textContent = visibleOnly ? 'Upcoming sightings' : 'All upcoming passes';
   const view = shownPasses();
   preview.render(view,config,visibleOnly,pass => visibleWindows(pass,minimum()));
@@ -271,7 +272,6 @@ function exportPasses() {
 }
 
 el('place').replaceChildren(...places.map(p => new Option(p.name, p.id)), new Option('Custom coordinates', 'custom'));
-const params = new URLSearchParams(location.search);
 const linked = presets.get(params.get('site'));
 if (params.get('view')==='radio') el('radio-mode').checked=true;
 if (matchMedia('(max-width:885px)').matches) el('advanced').open=false;

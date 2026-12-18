@@ -193,8 +193,7 @@ h1::before {
 .controls input { background:transparent; border:0; margin:0; accent-color:#88e6fc; padding:0; cursor:pointer }
 .track :focus-visible { outline-color:#ffd171 }
 #point { font-size:1.15rem; font-weight:720; color:var(--signal) }
-#distance,#shift,#path-limit { font-size:.91rem }
-#shift { color:#8ce6ff; font-weight:650 }
+#distance,#path-limit { font-size:.91rem }
 #path-limit { color:#ffdc9c }
 #mode-note { margin:.6rem 0 }
 #radio-links { margin:.55rem 0; background:#deebfd; border-left:3px solid #215486; padding:.65rem .9rem; font-size:.93rem }
@@ -238,7 +237,6 @@ h1::before {
 #compass { grid-row:1/3; align-self:center }
 .path-info { align-self:end; padding-bottom:0 }
 .playback { align-self:start; min-width:0; padding-bottom:.4rem; font-variant-numeric:tabular-nums }
-#receiver { color:#c0eaf6; font-size:.85rem }
 #play { min-width:6.2rem }
 #play::before { content:'▷ '; font-size:.88rem }
 #play[data-playing]::before { content:none }
@@ -274,4 +272,48 @@ h1::before {
   .track { padding:.8rem }
   #path-time { font-size:1.24rem }
   #compass svg { max-width:188px }
+}
+
+/* Radio replay. Both series share a zero line and a fixed ±12 kHz scale. */
+.track :is(.jump button,#highest) {
+  background:#233d66; color:#e6f1ff; border:1px solid #6889b2; border-radius:.44rem;
+  font:650 .88rem/1.2 var(--sans); white-space:nowrap; min-height:36px
+}
+.track :is(.jump button,#highest):hover { background:#385886 }
+.path-head:has(#highest:not([hidden])) { display:flex; flex-wrap:wrap; gap:.55rem }
+.path-head:has(#highest:not([hidden])) #path-choice { flex:1 1 14rem }
+#doppler { border-top:1px solid #47618a; padding-block:.75rem; font-variant-numeric:tabular-nums }
+#doppler-heading { font-size:.95rem; color:#e0eeff }
+.bands { display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:1rem; margin:.42rem 0 .85rem }
+.vhf { color:#8ce6ff }
+.uhf { color:#ffd171 }
+.bands strong { display:inline-block; font-size:.93rem; margin-right:.3rem }
+.bands strong::before { content:''; display:inline-block; width:1.5rem; border-top:3px solid; margin-right:.4rem; vertical-align:middle }
+.uhf strong::before { border-top-style:dashed }
+.bands span { display:inline-block; font-size:.87rem; font-weight:550 }
+.bands p { color:#c6dafa; font-size:.84rem }
+.doppler-plot { display:grid; grid-template-columns:2.3rem 1fr; padding-right:.25rem }
+.scale { display:flex; flex-direction:column; justify-content:space-between; margin-block:-.5rem; font:.78rem/1rem var(--mono); color:#c6dafa }
+#curve svg { width:100%; height:108px; overflow:visible; display:block; background:#0d1e40 }
+#curve svg * { vector-effect:non-scaling-stroke }
+#curve .grid { stroke:#30496c }
+#curve .baseline { stroke:#779ac7 }
+#curve polyline { stroke:currentColor; stroke-width:2.7; stroke-linejoin:round; fill:none }
+#curve .uhf { stroke-dasharray:8 4 }
+#curve .sample-line { stroke:#fff; stroke-width:2 }
+.times { display:flex; justify-content:space-between; padding-left:2.3rem; font-size:.8rem; color:#c6dafa; margin-top:.3rem }
+.jump { display:flex; flex-wrap:wrap; gap:.45rem; margin-top:.4rem }
+#samples-csv { margin-left:auto }
+@media (max-width:595px) {
+  .bands { gap:.5rem }
+  .bands p { font-size:.8rem }
+  .bands strong { font-size:.85rem; margin:0 }
+  .bands strong::before { width:1.1rem; margin-right:.25rem }
+  .jump button { padding-inline:.55rem }
+  #curve svg { height:80px }
+}
+@media (max-width:445px) {
+  .path-head #highest,#samples-csv { width:100% }
+  .jump button { flex:auto }
+  .bands p { max-width:8rem }
 }

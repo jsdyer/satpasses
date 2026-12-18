@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {polarPoint, dopplerShift} from '../dist/track.mjs';
+import {polarPoint, dopplerShift, highestPass, samplesCSV} from '../dist/track.mjs';
 import {observerAt, predict} from '../dist/orbits.mjs';
 import {places} from '../dist/places.mjs';
 
@@ -22,6 +22,7 @@ test('receive shift follows the measured change in slant range at Surrey',()=>{
   for(const pass of passes) {
     assert.ok(dopplerShift(pass.rise, 145.8)>0);
     assert.ok(dopplerShift(pass.set, 145.8)<0);
+    assert.ok(Math.abs(dopplerShift(pass.rise,437.8)/dopplerShift(pass.rise,145.8)-437.8/145.8)<1e-12);
     for(let i=1;i<pass.samples.length-1;i++){
       const [a,p,b]=pass.samples.slice(i-1,i+2);
       const rate=(b.range-a.range)*1e3/(b.time-a.time);
@@ -30,4 +31,29 @@ test('receive shift follows the measured change in slant range at Surrey',()=>{
       assert.ok(Math.abs(dopplerShift(p,145.8)-khz)<0.01);
     }
   }
+});
+
+test('the high-pass example excludes incomplete passes and honours the 48-hour limit',()=>{
+  const start=1000, limit=start+48*3600000;
+  const pass=(elevation,other={})=>({start,end:limit,peak:{elevation},...other});
+  const excluded=[pass(80,{clippedStart:true}),pass(81,{clippedEnd:true}),
+    pass(82,{start:start-1}),pass(83,{end:limit+1})];
+  assert.equal(highestPass(excluded,start),-1);
+  assert.equal(highestPass([...excluded,pass(32),pass(71),pass(71)],start),5);
+});
+
+test('Doppler CSV gives both downlinks at each UTC sample, with no observer coordinates',()=>{
+  const fixture=JSON.parse(readFileSync(new URL('./iss-vancouver.json',import.meta.url)));
+  const points=[1e-5,0,-1e-5].map((doppler,i)=>({
+    time:Date.UTC(2026,11,4,14,0,i*5),azimuth:359.999,elevation:15.5,range:900,doppler,
+  }));
+  const [header,...rows]=samplesCSV(points,fixture).trim().split('\r\n');
+  assert.doesNotMatch(header,/latitude|longitude/);
+  assert.equal(rows.length,3);
+  const data=rows.map(s=>s.split(','));
+  assert.ok(data.every(row=>row[0]==='25544' && row[1]===fixture.EPOCH && row[3]==='0.00'));
+  assert.deepEqual(data[0].slice(6),['1.458','145.801458','4.378','437.804378']);
+  assert.deepEqual(data[1].slice(6),['0.000','145.800000','0.000','437.800000']);
+  assert.equal(data[2][2],'2026-12-04T14:00:10.000Z');
+  assert.deepEqual(data[2].slice(6),['-1.458','145.798542','-4.378','437.795622']);
 });
