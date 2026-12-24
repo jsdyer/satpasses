@@ -19,15 +19,27 @@ export function highestPass(passes, start) {
   },-1);
 }
 
-const vhf=145.8, uhf=437.8;
+const vhf=145.8;
+function uhfFrequency(norad,signal) {
+  return norad===25544 && signal==='sstv' ? 437.55 : 437.8;
+}
+
+// These editorial dates control the notice only. They are not transmission times.
+const noticeExpiry=Date.UTC(2027,0,8);
+export function showHolidayNotice(now) {
+  return now >= Date.UTC(2026,11,23) && now < noticeExpiry;
+}
+
 function signed(khz) {
   const value=Math.abs(khz).toFixed(2);
   return (value==='0.00' ? '' : khz>0 ? '+' : '−')+value+' kHz';
 }
 
-export function samplesCSV(points, {NORAD_CAT_ID, EPOCH}) {
+export function samplesCSV(points, {NORAD_CAT_ID, EPOCH}, signal) {
+  const uhf=uhfFrequency(NORAD_CAT_ID,signal);
+  const khz=Math.round(uhf*1000);
   const header='norad_id,epoch_utc,sample_utc,azimuth_deg,elevation_deg,range_km,'+
-    'shift_145800_khz,receive_145800_mhz,shift_437800_khz,receive_437800_mhz';
+    `shift_145800_khz,receive_145800_mhz,shift_${khz}_khz,receive_${khz}_mhz`;
   const rows=points.map(point=>[
     NORAD_CAT_ID, EPOCH, new Date(point.time).toISOString(),
     (Math.round(point.azimuth*100)%36000/100).toFixed(2),point.elevation.toFixed(2),point.range.toFixed(2),
@@ -81,7 +93,7 @@ function drawPath(container, samples, description) {
   };
 }
 
-function drawDoppler(container, points) {
+function drawDoppler(container, points, uhf) {
   const first=points[0], last=points.at(-1);
   const x=p=>1000*(p.time-first.time)/Math.max(1,last.time-first.time);
   const chart=shape('svg',{viewBox:'0 0 1000 120',preserveAspectRatio:'none',role:'img'});
@@ -109,6 +121,11 @@ function drawDoppler(container, points) {
 // an orbit sample. The clock and radio example use that same instant.
 export function createPreview({el, clock, date, short, through, sky, direction, degrees, duration, tentative, preferHigh}) {
   const menu=el('path-choice'), seek=el('seek'), play=el('play');
+  const signal=el('uhf-signal');
+  const updateNotice=()=>{el('sstv-event').hidden=!showHolidayNotice(Date.now());};
+  updateNotice();
+  if (!el('sstv-event').hidden) setTimeout(updateNotice,noticeExpiry-Date.now());
+  document.addEventListener('visibilitychange',updateNotice);
   let tracks=[], timer, config, radioMode, paint;
   function pause() {
     clearInterval(timer);
@@ -124,7 +141,7 @@ export function createPreview({el, clock, date, short, through, sky, direction, 
     paint=null;
     tracks=[];
   }
-  function show() {
+  function show(sampleIndex=0) {
     const {pass,span}=tracks[menu.selectedIndex];
     const points=pass.samples.filter(p=>p.time>=span.start && p.time<=span.end);
     const first=points[0], last=points.at(-1);
@@ -138,13 +155,18 @@ export function createPreview({el, clock, date, short, through, sky, direction, 
     el('path-peak').textContent=course+' · '+duration(span)+' · peak '+peak;
     el('path-limit').hidden=!tentative(config.target.omm.EPOCH,span.end);
     seek.max=String(points.length-1);
-    seek.value='0';
+    seek.value=String(sampleIndex);
     pause();
     el('doppler').hidden=!radioMode;
+    const selectedSignal=signal.value;
+    const uhf=uhfFrequency(config.target.omm.NORAD_CAT_ID,selectedSignal);
     let moveCursor;
     if (radioMode) {
+      el('iss-signal').hidden=!iss;
+      el('sstv-note').hidden=!iss || selectedSignal!=='sstv';
+      el('uhf-label').textContent=uhf.toFixed(3)+' MHz';
       el('doppler-heading').textContent=(iss ? 'ISS examples' : 'Hypothetical signals')+' · Doppler shift (kHz)';
-      moveCursor=drawDoppler(el('curve'),points);
+      moveCursor=drawDoppler(el('curve'),points,uhf);
       el('time-start').textContent=clock(first.time);
       el('time-end').textContent=through(first.time,last.time);
       const nearest=points.reduce((best,p,i)=>p.range<points[best].range ? i : best,0);
@@ -156,10 +178,10 @@ export function createPreview({el, clock, date, short, through, sky, direction, 
         };
       }
       el('samples-csv').onclick=()=>{
-        const csv=samplesCSV(points,config.target.omm);
+        const csv=samplesCSV(points,config.target.omm,selectedSignal);
         const href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));
         const stamp=new Date(first.time).toISOString().slice(0,19).replaceAll(':','');
-        const download='doppler-'+config.target.omm.NORAD_CAT_ID+'-'+stamp+'Z.csv';
+        const download='doppler-'+config.target.omm.NORAD_CAT_ID+'-'+stamp+'Z'+(iss && selectedSignal==='sstv'?'-sstv':'')+'.csv';
         Object.assign(document.createElement('a'),{href,download}).click();
         setTimeout(()=>URL.revokeObjectURL(href),5000);
       };
@@ -190,6 +212,7 @@ export function createPreview({el, clock, date, short, through, sky, direction, 
     paint();
   }
   menu.onchange=()=>{preferHigh=false; show();};
+  signal.onchange=()=>{if (radioMode && tracks.length) show(seek.value);};
   play.onclick=()=>{
     if (timer) return pause();
     if (!paint) return;

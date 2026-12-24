@@ -1,5 +1,5 @@
 import { direction, observerAt, predict, visibleWindows, windowDuration, forecastEnd, tentative, observingEvents } from './orbits.mjs?v=17';
-import { createPreview } from './track.mjs?v=17';
+import { createPreview } from './track.mjs?v=18';
 import { localFormatter, zoneLabel } from './time.mjs';
 import { places } from './places.mjs?v=16';
 import {passCalendar} from './calendar.mjs';
@@ -146,7 +146,7 @@ function renderPasses() {
   el('duration-wrap').hidden = !visibleOnly;
   el('mode-note').textContent = visibleOnly
     ? 'These times cover the sunlit stretch in a dark enough sky. Clouds, obstructions and brightness still matter.'
-    : 'Both curves use the same orbit. Watch the shifts fall from positive to negative as the satellite passes. At 437.800 MHz the shift is about three times as large as at 145.800 MHz. These are predictions for steady signals. They cannot tell whether a transmitter is on.';
+    : 'Both curves use the same orbit. Watch the shifts fall from positive to negative as the satellite passes. The UHF shift is about three times as large as at 145.800 MHz. These are predictions for steady signals. They cannot tell whether a transmitter is on.';
   el('result-title').textContent = visibleOnly ? 'Upcoming sightings' : 'All upcoming passes';
   const view = shownPasses();
   preview.render(view,config,visibleOnly,pass => visibleWindows(pass,minimum()));
@@ -274,6 +274,7 @@ function exportPasses() {
 el('place').replaceChildren(...places.map(p => new Option(p.name, p.id)), new Option('Custom coordinates', 'custom'));
 const linked = presets.get(params.get('site'));
 if (params.get('view')==='radio') el('radio-mode').checked=true;
+if (params.get('signal')==='sstv') el('uhf-signal').value='sstv';
 if (matchMedia('(max-width:885px)').matches) el('advanced').open=false;
 if (params.has('site') && !linked) {
   el('place').prepend(new Option('Choose a location', '', true, true));

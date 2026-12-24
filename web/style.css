@@ -173,7 +173,7 @@ h1::before {
 .track { background:linear-gradient(135deg,#17284c,#0b1b3d); padding:1.1rem 1.25rem .9rem; border-radius:1rem; color:#fff; scroll-margin-top:1rem }
 .path-head, .controls { display:flex; align-items:center; gap:.8rem }
 .path-head label { color:#cae2ff; font-size:.82rem; white-space:nowrap; margin:0 }
-#path-choice { background:#263d66; color:white; border:1px solid #6b8ab4; padding:.4rem .55rem; border-radius:.44rem; font-size:.93rem; min-width:0; text-overflow:ellipsis }
+#path-choice,#uhf-signal { background:#263d66; color:white; border:1px solid #6b8ab4; padding:.4rem .55rem; border-radius:.44rem; font-size:.93rem; min-width:0; text-overflow:ellipsis }
 .readout { display:grid; grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr); gap:1rem; align-items:center; margin:.4rem 0 }
 #compass svg { width:100%; max-width:300px; margin:auto; display:block }
 #compass text { fill:#dfedff; text-anchor:middle; font:700 15px var(--mono) }
@@ -242,7 +242,7 @@ h1::before {
 #play[data-playing]::before { content:none }
 #play:focus-visible {outline-offset:2px}
 #status { margin-top:.75rem }
-.try-radio { font-size:.91rem; color:var(--green); display:inline-block; margin-top:.55rem; font-weight:630 }
+.try-radio,.try-sstv { font-size:.91rem; color:var(--green); display:inline-block; margin-top:.55rem; font-weight:630 }
 .outlook-link.mobile-outlook { display:none }
 .orbital i { width:166px; height:60% }
 .orbital i:nth-child(2) { height:55% }
@@ -284,6 +284,13 @@ h1::before {
 .path-head:has(#highest:not([hidden])) #path-choice { flex:1 1 14rem }
 #doppler { border-top:1px solid #47618a; padding-block:.75rem; font-variant-numeric:tabular-nums }
 #doppler-heading { font-size:.95rem; color:#e0eeff }
+#iss-signal { display:flex; align-items:center; flex-wrap:wrap; gap:.4rem .8rem; margin:.5rem 0 }
+#iss-signal label { margin:0; color:#cae2ff; font-size:.82rem }
+#uhf-signal { width:auto; max-width:100% }
+#sstv-note { color:#e0eeff; font:.9rem/1.45 var(--sans); margin:.55rem 0 .8rem }
+#sstv-note strong { color:#ffd171 }
+#sstv-note a { color:#8ce6ff; font-weight:620 }
+#sstv-event { display:block; margin:.35rem 0; padding-left:.7rem; border-left:2px solid #ffd171 }
 .bands { display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:1rem; margin:.42rem 0 .85rem }
 .vhf { color:#8ce6ff }
 .uhf { color:#ffd171 }

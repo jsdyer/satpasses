@@ -25,6 +25,14 @@ Compare the [ARISS downlinks](https://www.ariss.org/contact-the-iss.html) at 145
 
 The first-order Doppler estimate is −f × range rate / c. The planner rotates the SGP4 position and inertial velocity into Earth-fixed axes and uses Satellite.js to account for the observer’s rotation. The example assumes a steady source. It omits hardware offsets, other frequency corrections and atmospheric effects. The test checks sign and magnitude against an independent estimate from changes in range. The Spectrum Explorer link passes the public example frequency only.
 
+### Receive slow-scan TV over Halifax
+
+[Open the ISS radio view over Halifax](https://coolcode.ca/satpasses/?site=halifax&norad=25544&view=radio&signal=sstv). Check the [ARISS SSTV announcement](https://www.ariss.org/upcoming-sstv-events.html) for active dates, frequencies and modes. Select a pass on a relevant date. The planner still lists every geometric pass, including passes outside the event. No pass guarantees a transmission. Recheck the orbit close to the date.
+
+Choose **Slow-scan TV** under **UHF downlink** or add `&signal=sstv` to an ISS radio link. This receive-only option changes the dashed curve and predicted receive frequency to a 437.550 MHz reference. It keeps the selected sample and the 145.800 MHz comparison. The Doppler CSV uses `shift_437550_khz` and `receive_437550_mhz` for this choice. The default remains the 437.800 MHz repeater. Other satellites retain hypothetical examples.
+
+The dated holiday notice hides automatically after January 7, 2027 UTC, independently of the orbital snapshot. The SSTV selector and schedule link stay available. To update a notice, verify the dates and mode with ARISS, then change the text in `web/index.html`, the display dates in `web/track.mjs` and the corresponding tests. The notice has no effect on the forecast window or pass ranking.
+
 ## Canadian observing windows
 
 The [dated 48-hour ISS outlook](https://coolcode.ca/satpasses/canadian-iss-outlook/) shows the first sunlit window lasting at least one minute for each of Canada's 13 provincial and territorial capitals. It is built from the same orbital snapshot and SGP4 calculation as the interactive planner. City links open the planner in local time. Additional presets use city-centre coordinates adapted from [GeoNames](https://www.geonames.org/) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).

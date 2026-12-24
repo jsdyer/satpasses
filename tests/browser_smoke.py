@@ -145,6 +145,8 @@ def check_radio(browser, base, width):
     page.goto(site)
     expect(page.locator("#track")).to_be_visible()
     expect(page.locator("#radio-mode")).to_be_checked()
+    expect(page.locator("#uhf-signal")).to_have_value("repeater")
+    expect(page.locator("#sstv-note")).to_be_hidden()
     expect(page.locator("#place")).to_have_value("surrey")
     expect(page.locator("#timezone-label")).to_contain_text("Surrey, BC · UTC−7")
     expect(page.locator("#radio")).to_have_attribute("href","https://coolcode.ca/orbitalcensus/?norad=25544#radio")
@@ -231,6 +233,60 @@ def check_radio(browser, base, width):
     page.close()
 
 
+def check_sstv(browser, base, width):
+    page = browser.new_page(viewport={"width": width, "height": 840}, timezone_id="UTC")
+    errors = []
+    page.on("pageerror", lambda error: errors.append(str(error)))
+    # Move the fixture's epoch next to the editorial cutoff to exercise a tab
+    # left open across the date change. No new orbital fetch should be needed.
+    epoch = "2027-01-07T17:00:00Z"
+    iss = SNAPSHOT["objects"][0]
+    objects = [dict(iss, omm=dict(iss["omm"], EPOCH=epoch, NORAD_CAT_ID=n))
+               for n in (25544, 48274)]
+    page.route("**/elements.json*", lambda route: route.fulfill(json={"retrieved":epoch, "objects":objects}))
+    page.route("**/assets/tool-metrics.js*", lambda route: route.fulfill(status=204))
+    page.clock.install(time=datetime(2027, 1, 7, 23, 59, tzinfo=timezone.utc))
+    site = base + "/?site=halifax&norad=25544&view=radio&signal=sstv"
+    page.goto(site)
+    expect(page.locator("#place")).to_have_value("halifax")
+    expect(page.locator("#radio-mode")).to_be_checked()
+    expect(page.locator("#uhf-signal")).to_have_value("sstv")
+    expect(page.locator("#uhf-label")).to_have_text("437.550 MHz")
+    expect(page.locator("#sstv-note a")).to_have_attribute("href","https://www.ariss.org/upcoming-sstv-events.html")
+    expect(page.locator("#sstv-event")).to_be_visible()
+    expect(page.locator("#sstv-event")).to_contain_text("December 31, 2026 to January 7, 2027")
+    expect(page.locator("#curve svg")).to_have_attribute("aria-label", re.compile(r"437\.55 MHz"))
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), width
+    page.click("#highest")
+    page.click("#jump-end")
+    expect(page.locator("#seek")).to_have_attribute("aria-valuetext",re.compile(r"437\.55 MHz"))
+    end = page.locator("#sample-time").text_content()
+    curve = page.locator("#curve .uhf").get_attribute("points")
+    rows = list(csv.DictReader(StringIO(download(page, "#samples-csv"))))
+    assert "receive_437800_mhz" not in rows[0]
+    assert float(rows[0]["receive_437550_mhz"]) > 437.55 > float(rows[-1]["receive_437550_mhz"])
+    assert float(rows[-1]["shift_437550_khz"]) < 0
+    page.select_option("#uhf-signal", "repeater")
+    expect(page.locator("#sample-time")).to_have_text(end)
+    expect(page.locator("#sstv-note")).to_be_hidden()
+    expect(page.locator("#uhf-label")).to_have_text("437.800 MHz")
+    assert page.locator("#curve .uhf").get_attribute("points") != curve
+    page.select_option("#uhf-signal", "sstv")
+    page.clock.fast_forward(61000)
+    expect(page.locator("#sstv-event")).to_be_hidden()
+    expect(page.locator("#sstv-note")).to_be_visible()
+    expect(page.locator("#uhf-label")).to_have_text("437.550 MHz")
+    page.select_option("#satellite", "1")
+    expect(page.locator("#uhf-signal")).to_be_hidden()
+    expect(page.locator("#sstv-note")).to_be_hidden()
+    expect(page.locator("#uhf-label")).to_have_text("437.800 MHz")
+    page.goto(site)
+    expect(page.locator("#sstv-note")).to_be_visible()
+    expect(page.locator("#sstv-event")).to_be_hidden()
+    assert not errors, errors
+    page.close()
+
+
 if __name__ == "__main__":
     handler = partial(QuietHandler, directory=str(ROOT / "dist"))
     with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright() as playwright:
@@ -240,6 +296,7 @@ if __name__ == "__main__":
             for width in (1280, 320):
                 check(browser, f"http://127.0.0.1:{server.server_port}", width)
                 check_radio(browser, f"http://127.0.0.1:{server.server_port}", width)
+                check_sstv(browser, f"http://127.0.0.1:{server.server_port}", width)
                 print(f"Satellite Pass checks passed at {width}px.")
         finally:
             browser.close()

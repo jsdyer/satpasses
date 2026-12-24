@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {polarPoint, dopplerShift, highestPass, samplesCSV} from '../dist/track.mjs';
+import {polarPoint, dopplerShift, highestPass, samplesCSV, showHolidayNotice} from '../dist/track.mjs';
 import {observerAt, predict} from '../dist/orbits.mjs';
 import {places} from '../dist/places.mjs';
 
@@ -56,4 +56,19 @@ test('Doppler CSV gives both downlinks at each UTC sample, with no observer coor
   assert.deepEqual(data[1].slice(6),['0.000','145.800000','0.000','437.800000']);
   assert.equal(data[2][2],'2026-12-04T14:00:10.000Z');
   assert.deepEqual(data[2].slice(6),['-1.458','145.798542','-4.378','437.795622']);
+  const doubled=points.map(p=>({...p,doppler:p.doppler*2}));
+  const [sstvHeader,...sstvRows]=samplesCSV(doubled,fixture,'sstv').trim().split('\r\n');
+  assert.equal(sstvHeader,header.replaceAll('437800','437550'));
+  assert.deepEqual(sstvRows[0].split(',').slice(6),['2.916','145.802916','8.751','437.558751']);
+  assert.deepEqual(sstvRows[2].split(',').slice(6),['-2.916','145.797084','-8.751','437.541249']);
+  assert.equal(samplesCSV(points,fixture,'other'), samplesCSV(points,fixture));
+  const other={...fixture,NORAD_CAT_ID:48274};
+  assert.equal(samplesCSV(points,other,'sstv'),samplesCSV(points,other));
+});
+
+test('the ARISS holiday notice expires independently of the orbit snapshot',()=>{
+  assert.equal(showHolidayNotice(Date.parse('2026-12-22T23:59:59Z')),false);
+  assert.equal(showHolidayNotice(Date.parse('2026-12-23T00:00:00Z')),true);
+  assert.equal(showHolidayNotice(Date.parse('2027-01-07T23:59:59Z')),true);
+  assert.equal(showHolidayNotice(Date.parse('2027-01-08T00:00:00Z')),false);
 });
